@@ -30,6 +30,8 @@ return [
     'csv_import_nodata_wrongformat'      => 'El archivo subido no tiene datos o el formato es incorrecto.',
     'csv_import_partially_failed'        => 'Hubo {0} falla(s) en la importación de producto(s) en la(s) línea(s): {1}. Ninguna fila ha sido importada.',
     'csv_import_success'                 => 'Se importaron los articulos exitosamente.',
+    'csv_preview'                        => '',
+    'csv_preview_summary'                => '',
     'current_quantity'                   => 'Cantidad Actual',
     'default_pack_name'                  => 'Cada',
     'description'                        => 'Descripción',

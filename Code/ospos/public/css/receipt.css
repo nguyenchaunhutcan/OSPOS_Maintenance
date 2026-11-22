@@ -62,3 +62,49 @@
 .discount {
     font-weight: bold;
 }
+
+#receipt_wrapper.receipt-thermal-58 {
+    max-width: 52mm;
+    margin: 0 auto;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+}
+
+.receipt-thermal-58 #receipt_items {
+    table-layout: fixed;
+}
+
+.receipt-thermal-58 #receipt_items th,
+.receipt-thermal-58 #receipt_items td {
+    padding: 2px;
+    vertical-align: top;
+}
+
+.receipt-thermal-58 #company_name img,
+.receipt-thermal-58 #barcode svg {
+    max-width: 100%;
+    height: auto;
+}
+
+.receipt-thermal-58 #barcode {
+    padding-inline: 2mm;
+}
+
+@media print {
+    .wrapper:has(.receipt-thermal-58) > .navbar {
+        display: none;
+    }
+
+    .wrapper:has(.receipt-thermal-58) > .container {
+        width: 100%;
+        padding: 0;
+    }
+
+    .wrapper:has(.receipt-thermal-58) > .container > .row {
+        margin: 0;
+    }
+
+    .receipt-thermal-58 #receipt_items tr {
+        break-inside: avoid;
+    }
+}

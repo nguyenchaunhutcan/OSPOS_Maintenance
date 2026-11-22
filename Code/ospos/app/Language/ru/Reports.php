@@ -88,6 +88,7 @@ return [
     'receiving_type'                          => 'Тип закупки',
     'receivings'                              => 'Закупки',
     'reorder_level'                           => 'Уровень повторного заказа',
+    'replenishment_quantity'                  => '',
     'report'                                  => 'Отчет',
     'report_input'                            => 'Ввод отчета',
     'reports'                                 => 'Отчеты',

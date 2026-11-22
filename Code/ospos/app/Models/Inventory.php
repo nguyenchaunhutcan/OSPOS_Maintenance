@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use CodeIgniter\Database\Exceptions\DatabaseException;
 use CodeIgniter\Database\ResultInterface;
 use CodeIgniter\Model;
 
@@ -25,6 +26,40 @@ class Inventory extends Model
         'trans_inventory',
         'trans_location'
     ];
+
+    public function adjustQuantity(int $itemId, int $locationId, int $employeeId, float $quantityChange, string $comment = ''): bool
+    {
+        if (!is_finite($quantityChange) || !$this->db->transBegin()) {
+            return false;
+        }
+
+        try {
+            // Both models must use this connection to participate in the same transaction.
+            $itemQuantity = new Item_quantity($this->db);
+            $saved = $this->insert([
+                'trans_date'      => date('Y-m-d H:i:s'),
+                'trans_items'     => $itemId,
+                'trans_user'      => $employeeId,
+                'trans_location'  => $locationId,
+                'trans_comment'   => $comment,
+                'trans_inventory' => $quantityChange,
+            ], false) !== false
+                && $itemQuantity->changeQuantity($itemId, $locationId, $quantityChange);
+
+            if (!$saved || !$this->db->transStatus() || !$this->db->transCommit()) {
+                $this->db->transRollback();
+                return false;
+            }
+        } catch (DatabaseException) {
+            $this->db->transRollback();
+            log_message('error', 'Inventory adjustment failed for item {itemId} at location {locationId}', [
+                'itemId' => $itemId, 'locationId' => $locationId,
+            ]);
+            return false;
+        }
+
+        return true;
+    }
 
     /**
      * @param $comment

@@ -88,6 +88,7 @@ return [
     'receiving_type'                          => 'جۆری وەرگرتن',
     'receivings'                              => 'وەرگرتنەکان',
     'reorder_level'                           => 'ئاست ڕێکخستنەوە',
+    'replenishment_quantity'                  => '',
     'report'                                  => 'ڕاپۆرت',
     'report_input'                            => 'ڕاپۆرتی ئینپوت',
     'reports'                                 => 'ڕاپۆرتەکان',

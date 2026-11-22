@@ -18,11 +18,12 @@ class Inventory_low extends Report
     public function getDataColumns(): array
     {
         return [
-            ['item_name'     => lang('Reports.item_name')],
-            ['item_number'   => lang('Reports.item_number')],
-            ['quantity'      => lang('Reports.quantity')],
-            ['reorder_level' => lang('Reports.reorder_level')],
-            ['location_name' => lang('Reports.stock_location')]
+            ['item_name'              => lang('Reports.item_name')],
+            ['item_number'            => lang('Reports.item_number')],
+            ['quantity'               => lang('Reports.quantity')],
+            ['reorder_level'          => lang('Reports.reorder_level')],
+            ['replenishment_quantity' => lang('Reports.replenishment_quantity'), 'sorter' => 'number_sorter'],
+            ['location_name'          => lang('Reports.stock_location')]
         ];
     }
 
@@ -37,6 +38,7 @@ class Inventory_low extends Report
             items.item_number,
             item_quantities.quantity,
             items.reorder_level,
+            GREATEST(0, items.reorder_level - item_quantities.quantity) AS replenishment_quantity,
             stock_locations.location_name
             FROM " . $this->db->prefixTable('items') . " AS items
             JOIN " . $this->db->prefixTable('item_quantities') . " AS item_quantities ON items.item_id = item_quantities.item_id

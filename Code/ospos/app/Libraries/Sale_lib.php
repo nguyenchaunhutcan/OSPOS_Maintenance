@@ -108,9 +108,12 @@ class Sale_lib
         'custom_tax_invoice'
     ];
 
+    public const RECEIPT_TEMPLATE_58_MM = 'receipt_thermal_58';
+
     private const ALLOWED_RECEIPT_TEMPLATES = [
         'receipt_default',
-        'receipt_short'
+        'receipt_short',
+        self::RECEIPT_TEMPLATE_58_MM
     ];
 
     public function get_invoice_type_options(): array
@@ -1035,11 +1038,12 @@ class Sale_lib
      * @param bool $include_deleted
      * @param bool|null $print_option
      * @param bool|null $line
+     * @param bool $allowCode128Prefix
      * @return bool
      */
-    public function add_item(string &$item_id, int $item_location, string $quantity = '1', string &$discount = '0.0', int $discount_type = 0, int $price_mode = PRICE_MODE_STANDARD, ?int $kit_price_option = null, ?int $kit_print_option = null, ?string $price_override = null, ?string $description = null, ?string $serialnumber = null, ?int $sale_id = null, bool $include_deleted = false, ?bool $print_option = null, ?bool $line = null): bool
+    public function add_item(string &$item_id, int $item_location, string $quantity = '1', string &$discount = '0.0', int $discount_type = 0, int $price_mode = PRICE_MODE_STANDARD, ?int $kit_price_option = null, ?int $kit_print_option = null, ?string $price_override = null, ?string $description = null, ?string $serialnumber = null, ?int $sale_id = null, bool $include_deleted = false, ?bool $print_option = null, ?bool $line = null, bool $allowCode128Prefix = false): bool
     {
-        $item_info = $this->item->get_info_by_id_or_number($item_id, $include_deleted);
+        $item_info = $this->item->get_info_by_id_or_number($item_id, $include_deleted, $allowCode128Prefix);
 
         // Make sure item exists
         if (empty($item_info)) {

@@ -2,16 +2,24 @@
 
 namespace Tests\Controllers;
 
+use App\Libraries\Sale_lib;
+use App\Models\Appconfig;
+use CodeIgniter\HTTP\DownloadResponse;
+use CodeIgniter\Exceptions\PageNotFoundException;
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\DatabaseTestTrait;
 use CodeIgniter\Test\FeatureTestTrait;
 use Tests\Support\TaxFixtureTrait;
+use Tests\Support\EmployeeFixtureTrait;
+use Config\Database;
+use ReflectionProperty;
 
 class ConfigTest extends CIUnitTestCase
 {
     use DatabaseTestTrait;
     use FeatureTestTrait;
     use TaxFixtureTrait;
+    use EmployeeFixtureTrait;
 
     protected $migrate     = true;
     protected $migrateOnce = true;
@@ -26,6 +34,93 @@ class ConfigTest extends CIUnitTestCase
     protected function resetSession(): void
     {
         $this->withSession(['person_id' => 1, 'menu_group' => 'office']);
+    }
+
+    public function testPostBackupDatabase_ReturnsPrivateCompressedDownload(): void
+    {
+        $this->resetSession();
+        $result = $this->post('/config/backupDatabase');
+        $result->assertStatus(200);
+        $response = $result->response();
+        $this->assertInstanceOf(DownloadResponse::class, $response);
+        $response->buildHeaders();
+        $this->assertStringContainsString('application/gzip', $response->getHeaderLine('Content-Type'));
+        $this->assertStringContainsString('no-store', $response->getHeaderLine('Cache-Control'));
+        $this->assertMatchesRegularExpression('/ospos-backup-\d{8}-\d{6}\.sql\.gz/', $response->getHeaderLine('Content-Disposition'));
+        $file = (new ReflectionProperty(DownloadResponse::class, 'file'))->getValue($response);
+        try {
+            $this->assertStringContainsString('CREATE TABLE', gzdecode(file_get_contents($file->getPathname())));
+        } finally {
+            unlink($file->getPathname());
+        }
+    }
+
+    public function testPostBackupDatabase_RequiresConfigurationPermission(): void
+    {
+        $employeeId = $this->createEmployee(grants: [['permission_id' => 'sales', 'menu_group' => 'home']]);
+        $this->withSession(['person_id' => $employeeId, 'menu_group' => 'home']);
+        $result = $this->post('/config/backupDatabase');
+        $result->assertRedirect();
+        $this->assertStringContainsString('no_access', $result->getRedirectUrl());
+    }
+
+    public function testPostBackupDatabase_RejectsGetRequest(): void
+    {
+        $this->resetSession();
+        $this->expectException(PageNotFoundException::class);
+        $this->get('/config/backupDatabase');
+    }
+
+    public function testPostBackupDatabase_RejectsExportFailureWithoutDownload(): void
+    {
+        $this->resetSession();
+        $database = Database::connect();
+        $database->query('CREATE TABLE cr011_config_non_transactional (id INT) ENGINE=MyISAM');
+        try {
+            $result = $this->post('/config/backupDatabase');
+            $result->assertStatus(503);
+            $this->assertSame(lang('Config.backup_failed'), json_decode($result->getJSON(), true)['message']);
+            $this->assertFalse($result->response()->hasHeader('Content-Disposition'));
+        } finally {
+            $database->query('DROP TABLE cr011_config_non_transactional');
+        }
+    }
+
+    public function testPostSaveReceipt_AcceptsThermal58Template(): void
+    {
+        $this->resetSession();
+        $appConfig = model(Appconfig::class);
+        $checkboxes = [
+            'receipt_show_company_name', 'receipt_show_taxes', 'receipt_show_tax_ind',
+            'receipt_show_total_discount', 'receipt_show_description', 'receipt_show_serialnumber',
+            'print_silently', 'print_header', 'print_footer',
+        ];
+        $settings = [];
+        foreach ([
+            'receipt_template', 'receipt_font_size', 'print_delay_autoreturn',
+            'email_receipt_check_behaviour', 'print_receipt_check_behaviour',
+            'print_top_margin', 'print_left_margin', 'print_bottom_margin', 'print_right_margin',
+            ...$checkboxes,
+        ] as $setting) {
+            $settings[$setting] = $appConfig->get_value($setting);
+        }
+        $form = $settings;
+        $form['receipt_template'] = Sale_lib::RECEIPT_TEMPLATE_58_MM;
+        foreach ($checkboxes as $checkbox) {
+            if (empty($form[$checkbox])) {
+                unset($form[$checkbox]);
+            }
+        }
+
+        try {
+            $response = $this->post('/config/saveReceipt', $form);
+
+            $response->assertOK();
+            $this->assertTrue(json_decode($response->getJSON(), true)['success']);
+            $this->assertSame(Sale_lib::RECEIPT_TEMPLATE_58_MM, $appConfig->get_value('receipt_template'));
+        } finally {
+            $appConfig->batch_save($settings);
+        }
     }
 
     // ========== Valid Mailpath Tests ==========

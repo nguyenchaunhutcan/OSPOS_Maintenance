@@ -169,18 +169,19 @@ class Receivings extends Secure_Controller
         $data = [];
 
         $mode = $this->receiving_lib->get_mode();
-        $item_id_or_number_or_item_kit_or_receipt = $this->request->getPost('item', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-        $this->token_lib->parse_barcode($quantity, $price, $item_id_or_number_or_item_kit_or_receipt);
+        $itemCode = $this->request->getPost('item', FILTER_SANITIZE_FULL_SPECIAL_CHARS) ?? '';
+        $this->token_lib->parse_barcode($quantity, $price, $itemCode);
         $quantity = ($mode == 'receive' || $mode == 'requisition') ? $quantity : -$quantity;
-        $item_location = $this->receiving_lib->get_stock_source();
+        $itemLocation = $this->receiving_lib->get_stock_source();
         $discount = $this->config['default_receivings_discount'];
-        $discount_type = $this->config['default_receivings_discount_type'];
+        $discountType = $this->config['default_receivings_discount_type'];
+        $receivingId = $mode === 'return' ? $this->receiving->findReceiptId($itemCode) : null;
 
-        if ($mode == 'return' && $this->receiving->is_valid_receipt($item_id_or_number_or_item_kit_or_receipt)) {
-            $this->receiving_lib->return_entire_receiving($item_id_or_number_or_item_kit_or_receipt);
-        } elseif ($this->item_kit->is_valid_item_kit($item_id_or_number_or_item_kit_or_receipt)) {
-            $this->receiving_lib->add_item_kit($item_id_or_number_or_item_kit_or_receipt, $item_location, $discount, $discount_type);
-        } elseif (!$this->receiving_lib->add_item($item_id_or_number_or_item_kit_or_receipt, $quantity, $item_location, $discount,  $discount_type)) {
+        if ($receivingId !== null) {
+            $this->receiving_lib->return_entire_receiving($receivingId);
+        } elseif ($this->item_kit->is_valid_item_kit($itemCode)) {
+            $this->receiving_lib->add_item_kit($itemCode, $itemLocation, $discount, $discountType);
+        } elseif (!$this->receiving_lib->add_item($itemCode, $quantity, $itemLocation, $discount, $discountType, allowCode128Prefix: true)) {
             $data['error'] = lang('Receivings.unable_to_add_item');
         }
 

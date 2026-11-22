@@ -88,6 +88,7 @@ return [
     'receiving_type'                          => 'Receiving Type',
     'receivings'                              => 'Receivings',
     'reorder_level'                           => 'Reorder Level',
+    'replenishment_quantity'                  => 'Quantity to Replenish',
     'report'                                  => 'Report',
     'report_input'                            => 'Report Input',
     'reports'                                 => 'Reports',

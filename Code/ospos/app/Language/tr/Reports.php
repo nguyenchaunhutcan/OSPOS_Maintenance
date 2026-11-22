@@ -88,6 +88,7 @@ return [
     'receiving_type'                          => 'Alım Türü',
     'receivings'                              => 'Alımlar',
     'reorder_level'                           => 'Düşük Stok',
+    'replenishment_quantity'                  => '',
     'report'                                  => 'Rapor',
     'report_input'                            => 'Rapor Girdisi',
     'reports'                                 => 'Raporlar',

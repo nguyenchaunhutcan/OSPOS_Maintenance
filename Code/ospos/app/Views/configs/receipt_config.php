@@ -2,6 +2,8 @@
 /**
  * @var array $config
  */
+
+use App\Libraries\Sale_lib;
 ?>
 
 <?= form_open('config/saveReceipt/', ['id' => 'receipt_config_form', 'class' => 'form-horizontal']) ?>
@@ -18,7 +20,8 @@
                         'receipt_template',
                         [
                             'receipt_default' => lang('Config.receipt_default'),
-                            'receipt_short'   => lang('Config.receipt_short')
+                            'receipt_short'   => lang('Config.receipt_short'),
+                            Sale_lib::RECEIPT_TEMPLATE_58_MM => lang('Config.receipt_short') . ' (58 mm)'
                         ],
                         $config['receipt_template'],
                         'class="form-control input-sm"'

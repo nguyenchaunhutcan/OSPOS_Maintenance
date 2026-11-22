@@ -46,37 +46,53 @@ function generate_attribute_headers(array $attribute_names): string
     return $attribute_headers;
 }
 
-/**
- * Processes a CSV file and returns it.
- * @param string $file_name
- * @return array A multidimensional array of rows found within the file and their associative key/value pairs.
- */
-function get_csv_file(string $file_name): array
+function get_csv_file(string $fileName): array
 {
-    $csv_rows = false;
-
-    if (($csv_file = fopen($file_name, 'r')) !== false) {
-        helper('security');
-
-        $csv_rows = [];
-
-        // Skip Byte-Order Mark
-        if (bom_exists($csv_file)) {
-            fseek($csv_file, 3);
-        }
-
-        $headers = fgetcsv($csv_file);
-
-        while (($row = fgetcsv($csv_file)) !== false) {
-            if ($row !== [null]) {
-                $csv_rows[] = array_combine($headers, $row);
-            }
-        }
-
-        fclose($csv_file);
+    $file = fopen($fileName, 'r');
+    if ($file === false) {
+        return [];
     }
 
-    return $csv_rows;
+    try {
+        $headerOffset = bom_exists($file) ? 3 : 0;
+        fseek($file, $headerOffset);
+        $headers = fgetcsv($file, separator: ',', escape: '\\');
+        if ($headers === false) {
+            return [];
+        }
+
+        $commaRowsOffset = ftell($file);
+        fseek($file, $headerOffset);
+        $semicolonHeaders = fgetcsv($file, separator: ';', escape: '\\');
+        $itemHeaders = str_getcsv(substr(generate_import_items_csv([], []), 3), escape: '\\');
+
+        // Known column names distinguish a field separator from punctuation inside a header.
+        $delimiter = ',';
+        if (
+            $semicolonHeaders !== false
+            && count(array_intersect($itemHeaders, $semicolonHeaders)) > count(array_intersect($itemHeaders, $headers))
+        ) {
+            $delimiter = ';';
+            $headers = $semicolonHeaders;
+        } else {
+            fseek($file, $commaRowsOffset);
+        }
+
+        $rows = [];
+        while (($row = fgetcsv($file, separator: $delimiter, escape: '\\')) !== false) {
+            if ($row === [null]) {
+                continue;
+            }
+            if (count($row) !== count($headers)) {
+                return [];
+            }
+            $rows[] = array_combine($headers, $row);
+        }
+
+        return $rows;
+    } finally {
+        fclose($file);
+    }
 }
 
 /**

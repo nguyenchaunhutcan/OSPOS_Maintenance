@@ -52,24 +52,21 @@ class Receiving extends Model
         return $builder->get();
     }
 
-    /**
-     * @param string $receipt_receiving_id
-     * @return bool
-     */
-    public function is_valid_receipt(string $receipt_receiving_id): bool    // TODO: maybe receipt_receiving_id should be an array rather than a space delimited string
+    public function findReceiptId(string $receiptCode): ?int
     {
-        if (!empty($receipt_receiving_id)) {
-            // RECV #
-            $pieces = explode(' ', $receipt_receiving_id);
-
-            if (count($pieces) == 2 && preg_match('/(RECV|KIT)/', $pieces[0])) {
-                return $this->exists($pieces[1]);
-            } else {
-                return $this->get_receiving_by_reference($receipt_receiving_id)->getNumRows() > 0;
-            }
+        if ($receiptCode === '') {
+            return null;
         }
 
-        return false;
+        if (preg_match('/\A(?:RECV|KIT) ([0-9]+)\z/', $receiptCode, $matches) === 1) {
+            $receivingId = (int) $matches[1];
+
+            return $this->exists($receivingId) ? $receivingId : null;
+        }
+
+        $receipt = $this->get_receiving_by_reference($receiptCode)->getRow();
+
+        return $receipt === null ? null : (int) $receipt->receiving_id;
     }
 
     /**

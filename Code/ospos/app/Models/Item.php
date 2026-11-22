@@ -422,6 +422,11 @@ class Item extends Model
 
         $idBuilder->where('items.deleted', $filters['is_deleted']);
 
+        $category = $filters['category'] ?? '';
+        if ($category !== '') {
+            $idBuilder->where('items.category', $category);
+        }
+
         if ($filters['empty_upc']) {
             $idBuilder->where('item_number', null);
         }
@@ -637,7 +642,7 @@ class Item extends Model
     /**
      * Gets information about a particular item by item id or number
      */
-    public function get_info_by_id_or_number(string $item_id, bool $include_deleted = true): stdClass|string
+    public function get_info_by_id_or_number(string $item_id, bool $include_deleted = true, bool $allowCode128Prefix = false): stdClass|string
     {
         $builder = $this->db->table('items');
         $builder->groupStart();
@@ -659,13 +664,14 @@ class Item extends Model
         // due to barcode and item_id clash
         $builder->limit(1);
 
-        $query = $builder->get();
+        $item = $builder->get()->getRow();
 
-        if ($query->getNumRows() == 1) {
-            return $query->getRow();
+        if ($item !== null || !$allowCode128Prefix || !str_starts_with($item_id, ']C0') || strlen($item_id) <= 3) {
+            return $item ?? '';
         }
 
-        return '';
+        // A scanner payload is a barcode, even if it consists only of digits.
+        return $builder->where('item_number', substr($item_id, 3))->where('deleted', 0)->get(1)->getRow() ?? '';
     }
 
     /**
@@ -1382,11 +1388,13 @@ class Item extends Model
     /**
      * @return ResultInterface|false|string
      */
-    public function get_categories(): ResultInterface|bool    // TODO: This function is never called in the code.
+    public function get_categories(bool $includeDeleted = false): ResultInterface|bool
     {
         $builder = $this->db->table('items');
         $builder->select('category');
-        $builder->where('deleted', 0);
+        if (!$includeDeleted) {
+            $builder->where('deleted', 0);
+        }
         $builder->distinct();
         $builder->orderBy('category', 'asc');
 

@@ -6,9 +6,11 @@
  * @var array $config
  */
 
+use App\Libraries\Sale_lib;
 use App\Models\Employee;
 
 $template = $receipt_template_view ?? 'receipt_default';
+$useThermal58Layout = $template === Sale_lib::RECEIPT_TEMPLATE_58_MM;
 
 ?>
 
@@ -64,6 +66,6 @@ if (isset($error_message)) {
     <?php endif; ?>
 </div>
 
-<?= view('sales/' . $template) ?>
+<?= view('sales/' . ($useThermal58Layout ? 'receipt_short' : $template), ['useThermal58Layout' => $useThermal58Layout]) ?>
 
 <?= view('partial/footer') ?>

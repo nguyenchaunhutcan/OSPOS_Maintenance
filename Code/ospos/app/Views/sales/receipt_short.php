@@ -12,10 +12,12 @@
  * @var float $amount_change
  * @var string $barcode
  * @var array $config
+ * @var bool $useThermal58Layout
  */
+$useThermal58Layout = $useThermal58Layout ?? false;
 ?>
 
-<div id="receipt_wrapper" style="font-size: <?= esc($config['receipt_font_size']) ?>px;">
+<div id="receipt_wrapper"<?= $useThermal58Layout ? ' class="receipt-thermal-58"' : '' ?> style="font-size: <?= esc($config['receipt_font_size']) ?>px;">
     <div id="receipt_header">
         <?php if ($config['company_logo'] != '') { ?>
             <div id="company_name">
@@ -49,9 +51,9 @@
 
     <table id="receipt_items">
         <tr>
-            <th style="width:50%;"><?= lang('Sales.description_abbrv') ?></th>
-            <th style="width:25%;"><?= lang('Sales.quantity') ?></th>
-            <th colspan="4" style="width:25%;" class="total-value"><?= lang('Sales.total') ?></th>
+            <th style="width:<?= $useThermal58Layout ? '36%' : '50%' ?>;"><?= lang('Sales.description_abbrv') ?></th>
+            <th style="width:<?= $useThermal58Layout ? '27%' : '25%' ?>;"><?= lang('Sales.quantity') ?></th>
+            <th colspan="<?= $useThermal58Layout ? '1' : '4' ?>" style="width:<?= $useThermal58Layout ? '37%' : '25%' ?>;" class="total-value"><?= lang('Sales.total') ?></th>
         </tr>
         <?php foreach ($cart as $line => $item) { ?>
             <tr>

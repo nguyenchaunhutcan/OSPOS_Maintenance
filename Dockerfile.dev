@@ -7,7 +7,7 @@ ENV COMPOSER_ALLOW_SUPERUSER=1
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        git unzip ca-certificates libatomic1 \
+        git unzip ca-certificates libatomic1 mariadb-client \
         libicu-dev libgd-dev libzip-dev \
     && docker-php-ext-install mysqli bcmath intl gd zip \
     && a2enmod rewrite \
@@ -27,9 +27,11 @@ WORKDIR /app
 
 COPY Code/ospos/ /app/
 
+# Gulp preserves template timestamps. Refresh them so Docker captures updated asset references.
 RUN composer install --no-interaction --prefer-dist \
     && npm ci --no-audit --no-fund \
-    && npm run build
+    && npm run build \
+    && touch app/Views/partial/header.php app/Views/login.php app/Views/configs/manage.php
 
 RUN chown -R www-data:www-data /app/writable /app/public/uploads \
     && rm -rf /var/www/html \

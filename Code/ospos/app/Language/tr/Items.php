@@ -30,6 +30,8 @@ return [
     'csv_import_nodata_wrongformat'      => 'Yüklenen dosya herhangi bir veri içermiyor veya hatalı formatta.',
     'csv_import_partially_failed'        => 'Bazı ürünler aktarılamadı. Aktarılamayanlar listesi.',
     'csv_import_success'                 => 'Ürün aktarımı başarılı.',
+    'csv_preview'                        => '',
+    'csv_preview_summary'                => '',
     'current_quantity'                   => 'Var Olan Adet',
     'default_pack_name'                  => 'Her biri',
     'description'                        => 'Tanım',

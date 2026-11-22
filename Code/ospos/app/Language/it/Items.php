@@ -30,6 +30,8 @@ return [
     'csv_import_nodata_wrongformat'      => 'L\'upload del file non ha dati o non è formattato correttamente.',
     'csv_import_partially_failed'        => 'Si sono verificati {0} errori di importazione degli elementi nelle righe: {1}. Nessuna riga è stata importata.',
     'csv_import_success'                 => 'Importazione CSV dell\'articolo riuscita.',
+    'csv_preview'                        => '',
+    'csv_preview_summary'                => '',
     'current_quantity'                   => 'Quantità Corrente',
     'default_pack_name'                  => 'Ogni',
     'description'                        => 'Descrizione',

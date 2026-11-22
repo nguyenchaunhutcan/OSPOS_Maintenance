@@ -257,7 +257,7 @@ class Receiving_lib
 
     /**
      * @param string $itemId
-     * @param int $quantity
+     * @param float $quantity
      * @param int|null $itemLocation
      * @param float $discount
      * @param int $discountType
@@ -267,12 +267,13 @@ class Receiving_lib
      * @param float|null $receivingQuantity
      * @param int|null $receivingId
      * @param bool $includeDeleted
+     * @param bool $allowCode128Prefix
      * @return bool
      */
-    public function add_item(string $itemId, int $quantity = 1, ?int $itemLocation = null, float $discount = 0, int $discountType = 0, ?float $price = null, ?string $description = null, ?string $serialNumber = null, ?float $receivingQuantity = null, ?int $receivingId = null, bool $includeDeleted = false): bool
+    public function add_item(string $itemId, float $quantity = 1, ?int $itemLocation = null, float $discount = 0, int $discountType = 0, ?float $price = null, ?string $description = null, ?string $serialNumber = null, ?float $receivingQuantity = null, ?int $receivingId = null, bool $includeDeleted = false, bool $allowCode128Prefix = false): bool
     {
         $config = config(OSPOS::class)->settings;
-        $itemInfo = $this->item->get_info_by_id_or_number($itemId, $includeDeleted);
+        $itemInfo = $this->item->get_info_by_id_or_number($itemId, $includeDeleted, $allowCode128Prefix);
 
         if (empty($itemInfo)) {
             return false;
@@ -299,7 +300,7 @@ class Receiving_lib
         $insertKey = $maxKey + 1;
         $itemInfo = $this->item->get_info((int) $itemId);
 
-        $price = $price != null ? $price : $itemInfo->cost_price;
+        $price = $price ?? $itemInfo->cost_price;
 
         if ($config['multi_pack_enabled']) {
             $itemInfo->name .= NAME_SEPARATOR . $itemInfo->pack_name;
@@ -401,30 +402,20 @@ class Receiving_lib
         $this->set_cart($items);
     }
 
-    /**
-     * @param int $receipt_receiving_id
-     * @return void
-     */
-    public function return_entire_receiving(int $receipt_receiving_id): void
+    public function return_entire_receiving(int $receivingId): void
     {
-        // RECV #
-        $pieces = explode(' ', $receipt_receiving_id);
-
-        if (preg_match("/(RECV|KIT)/", $pieces[0])) {    // TODO: this needs to be converted to ternary notation.
-            $receiving_id = $pieces[1];
-        } else {
-            $receiving_id = $this->receiving->get_receiving_by_reference($receipt_receiving_id)->getRow()->receiving_id;
-        }
-
         $this->empty_cart();
         $this->remove_supplier();
         $this->clear_comment();
 
-        foreach ($this->receiving->get_receiving_items($receiving_id)->getResult() as $row) {
-            $this->add_item($row->item_id, -$row->quantity_purchased, $row->item_location, $row->discount, $row->discount_type, $row->item_unit_price, $row->description, $row->serialnumber, $row->receiving_quantity, $receiving_id, true);
+        foreach ($this->receiving->get_receiving_items($receivingId)->getResult() as $row) {
+            $this->add_item($row->item_id, -$row->quantity_purchased, $row->item_location, $row->discount, $row->discount_type, $row->item_unit_price, $row->description, $row->serialnumber, $row->receiving_quantity, $receivingId, true);
         }
 
-        $this->set_supplier($this->receiving->get_supplier($receiving_id)->person_id);
+        $supplier = $this->receiving->get_supplier($receivingId);
+        if (!empty($supplier->person_id)) {
+            $this->set_supplier((int) $supplier->person_id);
+        }
     }
 
     /**

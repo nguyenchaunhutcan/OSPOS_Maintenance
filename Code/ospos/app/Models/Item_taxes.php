@@ -21,12 +21,15 @@ class Item_taxes extends Model
     /**
      * Gets tax info for a particular item
      */
-    public function get_info(int $item_id): array
+    public function get_info(int $itemId, bool $inFormOrder = false): array
     {
-        $builder = $this->db->table('items_taxes');
-        $builder->where('item_id', $item_id);
+        $builder = $this->db->table('items_taxes')->select('item_id, name, percent')->where('item_id', $itemId);
 
-        // Return an array of taxes for an item
+        if ($inFormOrder) {
+            // Older rows have no saved position and follow the original primary-key order.
+            $builder->orderBy('tax_position')->orderBy('name')->orderBy('percent');
+        }
+
         return $builder->get()->getResultArray();
     }
 
@@ -39,7 +42,7 @@ class Item_taxes extends Model
             return [];
         }
 
-        $builder = $this->db->table('items_taxes');
+        $builder = $this->db->table('items_taxes')->select('item_id, name, percent');
         $builder->whereIn('item_id', $itemIds);
 
         $taxesByItemId = [];

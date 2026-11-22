@@ -30,6 +30,8 @@ return [
     'csv_import_nodata_wrongformat'      => 'בקובץ שהועלה אין נתונים או פורמט שגוי.',
     'csv_import_partially_failed'        => 'ייבוא פריט הצליח עם מספר שגיאות:',
     'csv_import_success'                 => 'ייבוא הפריט הצליח.',
+    'csv_preview'                        => '',
+    'csv_preview_summary'                => '',
     'current_quantity'                   => 'כמות נוכחית',
     'default_pack_name'                  => 'כל',
     'description'                        => 'תיאור',

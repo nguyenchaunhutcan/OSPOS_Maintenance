@@ -7,7 +7,11 @@ use CodeIgniter\Test\DatabaseTestTrait;
 use CodeIgniter\Test\FeatureTestTrait;
 use App\Database\Seeds\TestDatabaseBootstrapSeeder;
 use App\Models\Employee;
+use App\Models\Item;
+use App\Models\Item_quantity;
+use Config\Database;
 use Config\OSPOS;
+use Tests\Support\ItemFixtureTrait;
 
 /**
  * Regression tests for the reports permission bypass
@@ -24,6 +28,7 @@ class ReportsControllerTest extends CIUnitTestCase
 {
     use DatabaseTestTrait;
     use FeatureTestTrait;
+    use ItemFixtureTrait;
 
     protected $migrate     = true;
     protected $migrateOnce = true;
@@ -99,6 +104,48 @@ class ReportsControllerTest extends CIUnitTestCase
             'person_id'  => $personId,
             'menu_group' => 'home',
         ]);
+    }
+
+    public function testInventoryLow_RendersReplenishmentWithoutChangingStock(): void
+    {
+        $employeeId = $this->createNonAdminEmployee(['grants' => [
+            ['permission_id' => 'reports', 'menu_group' => 'home'],
+            ['permission_id' => 'reports_inventory', 'menu_group' => 'home'],
+        ]]);
+        $this->loginAs($employeeId);
+        $itemId = $this->createTestItem();
+        $item = model(Item::class);
+        $this->assertTrue($item->update($itemId, ['reorder_level' => '10']));
+        $itemInfo = $item->get_info($itemId);
+        $this->assertTrue(model(Item_quantity::class)->save_value([
+            'item_id' => $itemId, 'location_id' => 1, 'quantity' => '3',
+        ], $itemId, 1));
+        $db = Database::connect();
+        $stockBefore = $this->getItemQuantity($itemId, 1);
+        $inventoryBefore = $db->table('inventory')->countAllResults();
+
+        $response = $this->get('/reports/inventory_low');
+        $response->assertOK();
+        $body = (string) $response->response()->getBody();
+        $this->assertStringContainsString('Quantity to Replenish', $body);
+        $this->assertSame(1, preg_match('/\bdata:\s*(\[.*\]),/', $body, $matches));
+        $reportRows = json_decode($matches[1], true, 512, JSON_THROW_ON_ERROR);
+        $rows = array_values(array_filter($reportRows,
+            static fn (array $row): bool => $row['item_number'] === $itemInfo->item_number));
+        $this->assertCount(1, $rows);
+        $this->assertSame(to_quantity_decimals('7'), $rows[0]['replenishment_quantity']);
+        $this->assertSame(to_quantity_decimals('3'), $rows[0]['quantity']);
+        $this->assertSame(to_quantity_decimals('10'), $rows[0]['reorder_level']);
+        $this->assertSame($stockBefore, $this->getItemQuantity($itemId, 1));
+        $this->assertSame($inventoryBefore, $db->table('inventory')->countAllResults());
+    }
+
+    public function testInventoryLow_RequiresInventoryReportGrant(): void
+    {
+        $this->loginAs($this->createNonAdminEmployee());
+        $response = $this->get('/reports/inventory_low');
+        $response->assertRedirect();
+        $this->assertStringContainsString('no_access', $response->getRedirectUrl());
     }
 
     /**

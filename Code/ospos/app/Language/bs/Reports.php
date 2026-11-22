@@ -88,6 +88,7 @@ return [
     'receiving_type'                          => 'Tip ulaza',
     'receivings'                              => 'Ulazi',
     'reorder_level'                           => 'Preuređivanje nivoa',
+    'replenishment_quantity'                  => '',
     'report'                                  => 'Izvještaj',
     'report_input'                            => 'Ulazni izvještaj',
     'reports'                                 => 'Izvještaji',

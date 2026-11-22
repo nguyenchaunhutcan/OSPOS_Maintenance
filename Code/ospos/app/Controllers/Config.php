@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Libraries\Barcode_lib;
+use App\Libraries\DatabaseBackup;
 use App\Libraries\Mailchimp_lib;
 use App\Libraries\Receiving_lib;
 use App\Libraries\Sale_lib;
@@ -25,6 +26,7 @@ use Config\Services;
 use DirectoryIterator;
 use NumberFormatter;
 use ReflectionException;
+use RuntimeException;
 
 class Config extends Secure_Controller
 {
@@ -69,6 +71,27 @@ class Config extends Secure_Controller
         } else {
             log_message('alert', 'Error preparing encryption key');
         }
+    }
+
+    public function postBackupDatabase(): ResponseInterface
+    {
+        set_time_limit(240);
+        try {
+            $path = (new DatabaseBackup())->create();
+        } catch (RuntimeException) {
+            log_message('error', 'Database backup could not be created.');
+            return $this->response->setStatusCode(503)->setJSON(['message' => lang('Config.backup_failed')]);
+        }
+
+        register_shutdown_function(static function () use ($path): void {
+            if (is_file($path)) {
+                unlink($path);
+            }
+        });
+        return $this->response->download($path, null)
+            ->setFileName('ospos-backup-' . date('Ymd-His') . '.sql.gz')
+            ->setContentType('application/gzip')
+            ->setHeader('Cache-Control', 'no-store');
     }
 
     /**

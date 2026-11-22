@@ -88,6 +88,7 @@ return [
     'receiving_type'                          => 'รูปแบบการรับสินค้า',
     'receivings'                              => 'รับสินค้า',
     'reorder_level'                           => 'ระดับการสั่งใหม่',
+    'replenishment_quantity'                  => '',
     'report'                                  => 'รายงาน',
     'report_input'                            => 'ข้อมูลรายงาน',
     'reports'                                 => 'รายงาน',

@@ -30,6 +30,8 @@ return [
     'csv_import_nodata_wrongformat'      => 'Your uploaded file has no data or wrong format',
     'csv_import_partially_failed'        => 'Most Items imported. But some were not, here is the list',
     'csv_import_success'                 => 'Import of Items successful',
+    'csv_preview'                        => '',
+    'csv_preview_summary'                => '',
     'current_quantity'                   => 'Trenutna količina',
     'default_pack_name'                  => '',
     'description'                        => 'Opis',

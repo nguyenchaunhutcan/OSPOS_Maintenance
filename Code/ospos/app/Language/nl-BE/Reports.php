@@ -88,6 +88,7 @@ return [
     'receiving_type'                          => 'Ordertype',
     'receivings'                              => 'Orders',
     'reorder_level'                           => 'Bestel niveau',
+    'replenishment_quantity'                  => '',
     'report'                                  => 'Rapport',
     'report_input'                            => 'Input Rapport',
     'reports'                                 => 'Rapporten',

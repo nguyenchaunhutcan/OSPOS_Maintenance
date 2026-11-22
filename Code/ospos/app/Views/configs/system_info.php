@@ -8,6 +8,45 @@ use Config\OSPOS;
 
 ?>
 
+<?= form_open('config/backupDatabase', ['id' => 'database_backup_form']) ?>
+    <div class="form-group">
+        <button type="submit" id="database_backup_button" class="btn btn-info btn-sm"><?= lang('Config.backup_database') ?></button>
+    </div>
+    <div id="database_backup_status" role="status" aria-live="polite"></div>
+<?= form_close() ?>
+
+<script type="text/javascript">
+    $('#database_backup_form').on('submit', async function(event) {
+        event.preventDefault();
+        const form = $(this);
+        const button = form.find('#database_backup_button');
+        const status = form.find('#database_backup_status');
+        button.prop('disabled', true);
+        status.removeClass('alert-success alert-danger').addClass('alert alert-info').text(<?= json_encode(lang('Config.backup_running')) ?>);
+        try {
+            const response = await fetch(form.attr('action'), {method: 'POST', body: new FormData(this), credentials: 'same-origin'});
+            if (!response.ok || !(response.headers.get('Content-Type') || '').includes('gzip')) {
+                throw new Error('Backup download failed');
+            }
+            const data = await response.blob();
+            const url = URL.createObjectURL(data);
+            const filename = (response.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = filename ? filename[1] : 'ospos-backup.sql.gz';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+            status.removeClass('alert-info').addClass('alert-success').text(<?= json_encode(lang('Config.backup_download_started')) ?>);
+        } catch (error) {
+            status.removeClass('alert-info').addClass('alert-danger').text(<?= json_encode(lang('Config.backup_failed')) ?>);
+        } finally {
+            button.prop('disabled', false);
+        }
+    });
+</script>
+
 <form id="config_wrapper" class="form-horizontal">
     <p><?= lang('Config.server_notice') ?></p>
 

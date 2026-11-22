@@ -88,6 +88,7 @@ return [
     'receiving_type'                          => 'Type Diterima',
     'receivings'                              => 'Barang Masuk',
     'reorder_level'                           => 'Level pesan ulang',
+    'replenishment_quantity'                  => '',
     'report'                                  => 'Laporan',
     'report_input'                            => 'Input data Laporan',
     'reports'                                 => 'Lihat dan Cetak Laporan',

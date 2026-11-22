@@ -30,6 +30,8 @@ return [
     'csv_import_nodata_wrongformat'      => 'Tập tin tải lên không có dữ liệu hoặc là nó có định dạng không đúng.',
     'csv_import_partially_failed'        => 'Có {0} mục tin gặp lỗi khi nhập trên dòng: {1}. Không có hàng nào được nhập vào.',
     'csv_import_success'                 => 'Nhập hàng hóa thành công.',
+    'csv_preview'                        => 'Xem trước',
+    'csv_preview_summary'                => 'Đang hiển thị {0} trong tổng số {1} dòng dữ liệu. Chọn Submit để nhập tệp này.',
     'current_quantity'                   => 'Số lượng hiện tại',
     'default_pack_name'                  => 'Mỗi',
     'description'                        => 'Mô tả',

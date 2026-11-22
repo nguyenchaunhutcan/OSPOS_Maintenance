@@ -88,6 +88,7 @@ return [
     'receiving_type'                          => 'Typ příjmu',
     'receivings'                              => 'Příjemky',
     'reorder_level'                           => 'Množství pro doobjednání',
+    'replenishment_quantity'                  => '',
     'report'                                  => 'Sestava',
     'report_input'                            => 'Parametry sestavy',
     'reports'                                 => 'Sestavy',

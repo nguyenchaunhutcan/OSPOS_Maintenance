@@ -88,6 +88,7 @@ return [
     'receiving_type'                          => 'Aina ya Mapokezi',
     'receivings'                              => 'Mapokezi',
     'reorder_level'                           => 'Kiwango cha Kuagiza Tena',
+    'replenishment_quantity'                  => '',
     'report'                                  => 'Ripoti',
     'report_input'                            => 'Ingizo la Ripoti',
     'reports'                                 => 'Ripoti',

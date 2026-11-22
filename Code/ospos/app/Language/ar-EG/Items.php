@@ -30,6 +30,8 @@ return [
     'csv_import_nodata_wrongformat'      => 'الملف الذى رفعته إما فارغ أو أنه مختلف البنية.',
     'csv_import_partially_failed'        => 'يوجد خطأ بنسبة {0} في استيراد الاصناف في السطر: {1}. لم يتم استيرادهم.',
     'csv_import_success'                 => 'تم استيراد الأصناف بنجاح.',
+    'csv_preview'                        => '',
+    'csv_preview_summary'                => '',
     'current_quantity'                   => 'الكمية الحالية',
     'default_pack_name'                  => 'كل',
     'description'                        => 'الوصف',

@@ -88,6 +88,7 @@ return [
     'receiving_type'                          => 'Levering soort',
     'receivings'                              => 'Leveringen',
     'reorder_level'                           => 'Opnieuw bestellen niveau',
+    'replenishment_quantity'                  => '',
     'report'                                  => 'Rapport',
     'report_input'                            => 'Rapport invoer',
     'reports'                                 => 'Rapporten',

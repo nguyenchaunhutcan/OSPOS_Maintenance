@@ -30,6 +30,8 @@ return [
     'csv_import_nodata_wrongformat'      => 'Завандажений файл порожній або відформатований неправильно.',
     'csv_import_partially_failed'        => 'У рядках виявлено {0} помилки імпортування елементів: {1}. Не було імпортовано жодних рядків.',
     'csv_import_success'                 => 'Імпорт товару CSV успішний.',
+    'csv_preview'                        => '',
+    'csv_preview_summary'                => '',
     'current_quantity'                   => 'Поточна кількість',
     'default_pack_name'                  => 'Кожен',
     'description'                        => 'Опис',

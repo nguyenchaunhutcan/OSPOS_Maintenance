@@ -88,6 +88,7 @@ return [
     'receiving_type'                          => 'نوع الاستلام',
     'receivings'                              => 'استلام البضاعة',
     'reorder_level'                           => 'نقطة اعادة الطلب',
+    'replenishment_quantity'                  => '',
     'report'                                  => 'تقرير',
     'report_input'                            => 'مدخلات التقرير',
     'reports'                                 => 'تقارير',

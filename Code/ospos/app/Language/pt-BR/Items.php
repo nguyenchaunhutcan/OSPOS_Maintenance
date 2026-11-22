@@ -30,6 +30,8 @@ return [
     'csv_import_nodata_wrongformat'      => 'Seu arquivo enviado não contém dados ou formato errado.',
     'csv_import_partially_failed'        => 'Houve {0} falha na importação de itens na(s) linha(s): {1}. Nenhuma linha foi importada.',
     'csv_import_success'                 => 'Importação de Itens com sucesso.',
+    'csv_preview'                        => '',
+    'csv_preview_summary'                => '',
     'current_quantity'                   => 'Quantidade Atual',
     'default_pack_name'                  => 'Cada',
     'description'                        => 'Descrição',

@@ -30,6 +30,8 @@ return [
     'csv_import_nodata_wrongformat'      => 'The uploaded file has no data or is formatted incorrectly.',
     'csv_import_partially_failed'        => 'Item import successful with some failures:',
     'csv_import_success'                 => 'Item import successful.',
+    'csv_preview'                        => '',
+    'csv_preview_summary'                => '',
     'current_quantity'                   => 'ປະລິມານເຄື່ອງປັດຈຸບັນ',
     'default_pack_name'                  => '',
     'description'                        => 'ລາຍລະອຽດສິນຄ້່າ',

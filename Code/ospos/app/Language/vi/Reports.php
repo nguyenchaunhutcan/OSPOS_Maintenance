@@ -88,6 +88,7 @@ return [
     'receiving_type'                          => 'Kiểu nhập hàng',
     'receivings'                              => 'Nhập hàng',
     'reorder_level'                           => 'Mức đặt mua bổ xung',
+    'replenishment_quantity'                  => 'Số lượng cần nhập bổ sung',
     'report'                                  => 'Báo cáo',
     'report_input'                            => 'Đầu vào báo cáo',
     'reports'                                 => 'Báo cáo',

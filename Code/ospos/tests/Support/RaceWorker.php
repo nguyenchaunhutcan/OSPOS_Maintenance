@@ -9,6 +9,8 @@
  * Usage: php RaceWorker.php <method> <arg> [<arg> ...]
  */
 
+use App\Models\Inventory;
+
 chdir(dirname(__DIR__, 2));
 
 require __DIR__ . '/../../vendor/codeigniter4/framework/system/Test/bootstrap.php';
@@ -32,6 +34,8 @@ $result = match ($method) {
         ->adjustRewardPoints((int) $args[0], (float) $args[1]),
     'itemQuantity' => model(App\Models\Item_quantity::class)
         ->changeQuantity((int) $args[0], (int) $args[1], (float) $args[2]),
+    'inventoryAdjustment' => model(Inventory::class)
+        ->adjustQuantity((int) $args[0], (int) $args[1], (int) $args[2], (float) $args[3], (string) $args[4]),
     default => throw new InvalidArgumentException("Unknown race method: {$method}"),
 };
 

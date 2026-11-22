@@ -1,0 +1,58 @@
+PHPUnit 11.5.57 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.2.35
+Configuration: /app/phpunit.xml.dist
+
+.................................................
+Seeded: App\Database\Seeds\TestDatabaseBootstrapSeeder
+............   61 / 1608 (  3%)
+....................Seeded: App\Database\Seeds\TestDatabaseBootstrapSeeder
+......Seeded: App\Database\Seeds\TestDatabaseBootstrapSeeder
+.............Seeded: App\Database\Seeds\TestDatabaseBootstrapSeeder
+.................Seeded: App\Database\Seeds\TestDatabaseBootstrapSeeder
+..Seeded: App\Database\Seeds\TestDatabaseBootstrapSeeder
+...  122 / 1608 (  7%)
+.............................................................  183 / 1608 ( 11%)
+............................Seeded: App\Database\Seeds\TestDatabaseBootstrapSeeder
+...........Seeded: App\Database\Seeds\TestDatabaseBootstrapSeeder
+......................  244 / 1608 ( 15%)
+.............Seeded: App\Database\Seeds\TestDatabaseBootstrapSeeder
+................................................  305 / 1608 ( 18%)
+......SS..S....S.............................................  366 / 1608 ( 22%)
+.............................................................  427 / 1608 ( 26%)
+.............................................................  488 / 1608 ( 30%)
+.............................................................  549 / 1608 ( 34%)
+.............................................................  610 / 1608 ( 37%)
+.............................................................  671 / 1608 ( 41%)
+.............................................................  732 / 1608 ( 45%)
+.............................................................  793 / 1608 ( 49%)
+.............................................................  854 / 1608 ( 53%)
+.............................................................  915 / 1608 ( 56%)
+.............................................................  976 / 1608 ( 60%)
+............................................................. 1037 / 1608 ( 64%)
+............................................................. 1098 / 1608 ( 68%)
+............................................................. 1159 / 1608 ( 72%)
+............................................................. 1220 / 1608 ( 75%)
+............................................................. 1281 / 1608 ( 79%)
+............................................................. 1342 / 1608 ( 83%)
+............................................................. 1403 / 1608 ( 87%)
+............................................................. 1464 / 1608 ( 91%)
+...........................................Seeded: App\Database\Seeds\TestDatabaseBootstrapSeeder
+..Seeded: App\Database\Seeds\TestDatabaseBootstrapSeeder
+................ 1525 / 1608 ( 94%)
+....Seeded: App\Database\Seeds\TestDatabaseBootstrapSeeder
+...............................Seeded: App\Database\Seeds\TestDatabaseBootstrapSeeder
+...Seeded: App\Database\Seeds\TestDatabaseBootstrapSeeder
+....................Seeded: App\Database\Seeds\TestDatabaseBootstrapSeeder
+... 1586 / 1608 ( 98%)
+.............Seeded: App\Database\Seeds\TestDatabaseBootstrapSeeder
+.........                                        1608 / 1608 (100%)
+
+Time: 04:38.701, Memory: 52.00 MB
+
+There was 1 PHPUnit test runner deprecation:
+
+1) Metadata found in doc-comment for method Tests\Config\Validation\OSPOSRulesTest::testValidPathStrict(). Metadata in doc-comments is deprecated and will no longer be supported in PHPUnit 12. Update your test code to use attributes instead.
+
+OK, but there were issues!
+Tests: 1608, Assertions: 2963, PHPUnit Deprecations: 1, Skipped: 4.

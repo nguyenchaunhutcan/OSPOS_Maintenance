@@ -99,6 +99,13 @@ class Items extends Secure_Controller
         // Restore filters from URL
         $data = array_merge($data, restoreTableFilters($this->request));
 
+        $data['categories'] = ['' => lang('Reports.all')];
+        foreach ($this->item->get_categories(true)->getResult() as $category) {
+            if ($category->category !== '') {
+                $data['categories'][$category->category] = $category->category;
+            }
+        }
+
         return view('items/manage', $data);
     }
 
@@ -108,6 +115,11 @@ class Items extends Secure_Controller
      **/
     public function getSearch(): ResponseInterface
     {
+        $category = $this->request->getGet('category') ?? '';
+        if (!is_string($category)) {
+            return $this->response->setStatusCode(400)->setJSON(['total' => 0, 'rows' => []]);
+        }
+
         $search = $this->request->getGet('search', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
         $limit = $this->request->getGet('limit', FILTER_SANITIZE_NUMBER_INT);
         $offset = $this->request->getGet('offset', FILTER_SANITIZE_NUMBER_INT);
@@ -137,6 +149,7 @@ class Items extends Secure_Controller
         // Check if any filter is set in the multiselect dropdown
         $requestFilters = array_fill_keys($this->request->getGet('filters', FILTER_SANITIZE_FULL_SPECIAL_CHARS) ?? [], true);
         $filters = array_merge($filters, $requestFilters);
+        $filters['category'] = $category;
 
         // When search_custom is enabled, include attributes that are searchable but may not be visible in table
         if (!empty($filters['search_custom'])) {
@@ -365,7 +378,7 @@ class Items extends Secure_Controller
         }
 
         $data['allow_temp_item'] = $this->session->get('allow_temp_items'); // allow_temp_items is set in the index function of items.php or sales.php
-        $data['item_tax_info'] = $this->item_taxes->get_info($item_id);
+        $data['item_tax_info'] = $this->item_taxes->get_info($item_id, inFormOrder: true);
         $data['default_tax_1_rate'] = '';
         $data['default_tax_2_rate'] = '';
         $data['item_kit_disabled'] = !$this->employee->has_grant('item_kits', $this->employee->get_logged_in_employee_info()->person_id);
@@ -679,7 +692,7 @@ class Items extends Secure_Controller
         return view('items/form_bulk', $data);
     }
 
-    private function validateItemFields(int $itemId): ?ResponseInterface
+    private function validateItemFields(int $itemId, array $taxNames, array $taxPercents): ?ResponseInterface
     {
         $itemNumber = $this->request->getPost('item_number');
 
@@ -699,10 +712,22 @@ class Items extends Secure_Controller
             }
         }
 
-        $taxNamesInput = $this->request->getPost('tax_names');
-        $taxPercentsInput = $this->request->getPost('tax_percents');
+        $missingTax2Field = null;
+        if (($taxNames[1] ?? null) === '') {
+            $missingTax2Field = lang('Reports.tax_name');
+        } elseif (($taxPercents[1] ?? null) === '') {
+            $missingTax2Field = lang('Reports.tax_percent');
+        }
 
-        if (!empty($taxNamesInput) || !empty($taxPercentsInput)) {
+        if ($missingTax2Field !== null) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => lang('Validation.required', ['field' => lang('Items.tax_2') . ' (' . $missingTax2Field . ')']),
+                'id'      => $itemId,
+            ]);
+        }
+
+        if ($taxNames !== [] || $taxPercents !== []) {
             $rules = [
                 'tax_names.*'    => 'required|max_length[255]|unicode_alpha_numeric_punct',
                 'tax_percents.*' => 'nonNegativeDecimal',
@@ -718,39 +743,46 @@ class Items extends Secure_Controller
                 ],
             ];
 
-            $error = $this->validateFields($rules, $messages, $itemId);
-            if ($error !== null) {
-                return $error;
+            $taxData = ['tax_names' => $taxNames, 'tax_percents' => $taxPercents];
+            if (!$this->validateData($taxData, $rules, $messages)) {
+                $errors = $this->validator->getErrors();
+
+                return $this->response->setJSON(['success' => false, 'message' => reset($errors), 'id' => $itemId]);
             }
         }
 
         return null;
     }
 
-    private function validateBulkUpdateFields(): ?ResponseInterface
+    private function validateBulkUpdateTaxes(array $taxRows): ?ResponseInterface
     {
-        $taxNamesInput = $this->request->getPost('tax_names');
-        $taxPercentsInput = $this->request->getPost('tax_percents');
-
-        if (!empty($taxNamesInput) || !empty($taxPercentsInput)) {
-            $rules = [
-                'tax_names.*'    => 'max_length[255]|unicode_alpha_numeric_punct',
-                'tax_percents.*' => 'nonNegativeDecimal',
-            ];
-            $messages = [
-                'tax_names.*'    => [
-                    'max_length'                  => lang('Items.tax_name_invalid'),
-                    'unicode_alpha_numeric_punct' => lang('Items.tax_name_invalid'),
-                ],
-                'tax_percents.*' => [
-                    'nonNegativeDecimal' => lang('Items.tax_percent_non_negative'),
-                ],
-            ];
-
-            return $this->validateFields($rules, $messages, NEW_ENTRY);
+        if ($taxRows === []) {
+            return null;
         }
 
-        return null;
+        $rules = [
+            'taxes.*.name'    => 'required|max_length[255]|unicode_alpha_numeric_punct',
+            'taxes.*.percent' => 'required|nonNegativeDecimal',
+        ];
+        $messages = [
+            'taxes.*.name' => [
+                'required'                    => lang('Validation.required', ['field' => lang('Reports.tax_name')]),
+                'max_length'                  => lang('Items.tax_name_invalid'),
+                'unicode_alpha_numeric_punct' => lang('Items.tax_name_invalid'),
+            ],
+            'taxes.*.percent' => [
+                'required'           => lang('Items.tax_percent_required'),
+                'nonNegativeDecimal' => lang('Items.tax_percent_non_negative'),
+            ],
+        ];
+
+        if ($this->validateData(['taxes' => $taxRows], $rules, $messages)) {
+            return null;
+        }
+
+        $errors = $this->validator->getErrors();
+
+        return $this->response->setJSON(['success' => false, 'message' => reset($errors), 'id' => NEW_ENTRY]);
     }
 
     /**
@@ -760,7 +792,33 @@ class Items extends Secure_Controller
      */
     public function postSave(int $itemId = NEW_ENTRY): ResponseInterface
     {
-        $validationError = $this->validateItemFields($itemId);
+        $taxNames = $this->request->getPost('tax_names') ?? [];
+        $taxPercents = $this->request->getPost('tax_percents') ?? [];
+
+        if (!is_array($taxNames) || !is_array($taxPercents)) {
+            $message = !is_array($taxNames) ? lang('Items.tax_name_invalid') : lang('Items.tax_percent_non_negative');
+
+            return $this->response->setJSON(['success' => false, 'message' => $message, 'id' => $itemId]);
+        }
+
+        $tax2Name = $taxNames[1] ?? '';
+        $tax2Percent = $taxPercents[1] ?? '';
+        if (!is_scalar($tax2Name) || !is_scalar($tax2Percent)) {
+            $message = !is_scalar($tax2Name) ? lang('Items.tax_name_invalid') : lang('Items.tax_percent_non_negative');
+
+            return $this->response->setJSON(['success' => false, 'message' => $message, 'id' => $itemId]);
+        }
+
+        $tax2Name = trim((string) $tax2Name);
+        $tax2Percent = trim((string) $tax2Percent);
+        if ($tax2Name === '' && $tax2Percent === '') {
+            unset($taxNames[1], $taxPercents[1]);
+        } else {
+            $taxNames[1] = $tax2Name;
+            $taxPercents[1] = $tax2Percent;
+        }
+
+        $validationError = $this->validateItemFields($itemId, $taxNames, $taxPercents);
 
         if ($validationError !== null) {
             return $validationError;
@@ -844,19 +902,17 @@ class Items extends Secure_Controller
 
             if (!$useDestinationBasedTax) {
                 $itemsTaxesData = [];
-                $taxNames = $this->request->getPost('tax_names');
-                $taxPercents = $this->request->getPost('tax_percents');
 
-                $taxNameIndex = 0;
-
-                foreach ($taxPercents as $taxPercent) {
+                foreach ($taxPercents as $taxIndex => $taxPercent) {
                     $taxPercentage = parse_tax($taxPercent);
 
                     if (is_numeric($taxPercentage)) {
-                        $itemsTaxesData[] = ['name' => $taxNames[$taxNameIndex], 'percent' => $taxPercentage];
+                        $itemsTaxesData[] = [
+                            'name'         => $taxNames[$taxIndex],
+                            'percent'      => $taxPercentage,
+                            'tax_position' => count($itemsTaxesData),
+                        ];
                     }
-
-                    $taxNameIndex++;
                 }
                 $success = $success && $this->item_taxes->save_value($itemsTaxesData, $itemId);
             }
@@ -1005,40 +1061,37 @@ class Items extends Secure_Controller
      * @throws ReflectionException
      * @noinspection PhpUnused
      */
-    public function postSaveInventory($item_id = NEW_ENTRY): ResponseInterface
+    public function postSaveInventory(int $itemId = NEW_ENTRY): ResponseInterface
     {
-        $employee_id = $this->employee->get_logged_in_employee_info()->person_id;
-        $cur_item_info = $this->item->get_info($item_id);
-        $location_id = $this->request->getPost('stock_location');
-        $new_quantity = $this->request->getPost('newquantity');
-        $inv_data = [
-            'trans_date'      => date('Y-m-d H:i:s'),
-            'trans_items'     => $item_id,
-            'trans_user'      => $employee_id,
-            'trans_location'  => $location_id,
-            'trans_comment'   => $this->request->getPost('trans_comment'),
-            'trans_inventory' => parse_quantity($new_quantity)
-        ];
-
-        $this->inventory->insert($inv_data, false);
-
-        // Update stock quantity
-        $item_quantity = $this->item_quantity->get_item_quantity($item_id, $location_id);
-        $item_quantity_data = [
-            'item_id'     => $item_id,
-            'location_id' => $location_id,
-            'quantity'    => $item_quantity->quantity + parse_quantity($this->request->getPost('newquantity'))
-        ];
-
-        if ($this->item_quantity->save_value($item_quantity_data, $item_id, $location_id)) {
-            $message = lang('Items.successful_updating') . " $cur_item_info->name";
-
-            return $this->response->setJSON(['success' => true, 'message' => $message, 'id' => $item_id]);
-        } else {
-            $message = lang('Items.error_adding_updating') . " $cur_item_info->name";
-
-            return $this->response->setJSON(['success' => false, 'message' => $message, 'id' => NEW_ENTRY]);
+        $failure = ['success' => false, 'message' => lang('Items.error_adding_updating'), 'id' => NEW_ENTRY];
+        $itemInfo = $this->item->get_info($itemId);
+        $locationId = filter_var($this->request->getPost('stock_location'), FILTER_VALIDATE_INT);
+        $rawQuantity = $this->request->getPost('newquantity');
+        $comment = $this->request->getPost('trans_comment') ?? '';
+        if (
+            $itemId <= 0 || (int) $itemInfo->item_id !== $itemId || $itemInfo->deleted || $locationId === false
+            || !array_key_exists($locationId, $this->stock_location->get_allowed_locations())
+            || !is_string($rawQuantity) || trim($rawQuantity) === '' || !is_string($comment)
+        ) {
+            return $this->response->setJSON($failure);
         }
+
+        $quantityChange = parse_quantity($rawQuantity);
+        if ($quantityChange === false || !is_numeric($quantityChange) || !is_finite((float) $quantityChange)) {
+            return $this->response->setJSON($failure);
+        }
+
+        $employeeId = (int) $this->employee->get_logged_in_employee_info()->person_id;
+        if (!$this->inventory->adjustQuantity($itemId, $locationId, $employeeId, (float) $quantityChange, $comment)) {
+            $failure['message'] .= " $itemInfo->name";
+            return $this->response->setJSON($failure);
+        }
+
+        return $this->response->setJSON([
+            'success' => true,
+            'message' => lang('Items.successful_updating') . " $itemInfo->name",
+            'id' => $itemId,
+        ]);
     }
 
     /**
@@ -1047,37 +1100,57 @@ class Items extends Secure_Controller
      */
     public function postBulkUpdate(): ResponseInterface
     {
-        $validationError = $this->validateBulkUpdateFields();
+        $itemsToUpdate = $this->request->getPost('item_ids');
+        $taxNames = $this->request->getPost('tax_names') ?? [];
+        $taxPercents = $this->request->getPost('tax_percents') ?? [];
 
+        $failure = ['success' => false, 'message' => lang('Items.error_updating_multiple')];
+        if (!is_string($itemsToUpdate) || $itemsToUpdate === '' || !is_array($taxNames) || !is_array($taxPercents)) {
+            return $this->response->setJSON($failure);
+        }
+
+        $itemsTaxesData = [];
+        foreach (array_keys($taxNames + $taxPercents) as $taxIndex) {
+            $name = $taxNames[$taxIndex] ?? '';
+            $percent = $taxPercents[$taxIndex] ?? '';
+            if (!is_scalar($name) || !is_scalar($percent)) {
+                return $this->response->setJSON($failure);
+            }
+
+            $name = trim((string) $name);
+            $percent = trim((string) $percent);
+            if ($name === '' && $percent === '') {
+                continue;
+            }
+
+            $itemsTaxesData[] = ['name' => $name, 'percent' => $percent, 'tax_position' => count($itemsTaxesData)];
+        }
+
+        $validationError = $this->validateBulkUpdateTaxes($itemsTaxesData);
         if ($validationError !== null) {
             return $validationError;
         }
 
-        $itemsToUpdate = $this->request->getPost('item_ids');
-        $itemData = Item::filterBulkEditFields($this->request->getPost() ?? []);
-
-        // Item data could be empty if tax information is being updated
-        if (empty($itemData) || $this->item->updateMultiple($itemData, $itemsToUpdate)) {
-            $itemsTaxesData = [];
-            $taxNames = $this->request->getPost('tax_names');
-            $taxPercents = $this->request->getPost('tax_percents');
-            $taxUpdated = false;
-
-            foreach ($taxPercents as $tax_percent) {
-                if (!empty($taxNames[$tax_percent]) && is_numeric($taxPercents[$tax_percent])) {
-                    $taxUpdated = true;
-                    $itemsTaxesData[] = ['name' => $taxNames[$tax_percent], 'percent' => $taxPercents[$tax_percent]];
-                }
-            }
-
-            if ($taxUpdated) {
-                $this->item_taxes->save_multiple($itemsTaxesData, $itemsToUpdate);
-            }
-
-            return $this->response->setJSON(['success' => true, 'message' => lang('Items.successful_bulk_edit'), 'id' => $itemsToUpdate]);
-        } else {
-            return $this->response->setJSON(['success' => false, 'message' => lang('Items.error_updating_multiple')]);
+        foreach ($itemsTaxesData as $taxIndex => $taxRow) {
+            $itemsTaxesData[$taxIndex]['percent'] = parse_tax($taxRow['percent']);
         }
+
+        $itemData = Item::filterBulkEditFields($this->request->getPost() ?? []);
+        $db = db_connect();
+        if (!$db->transBegin()) {
+            return $this->response->setJSON($failure);
+        }
+
+        $saved = ($itemData === [] || $this->item->updateMultiple($itemData, $itemsToUpdate))
+            && ($itemsTaxesData === [] || $this->item_taxes->save_multiple($itemsTaxesData, $itemsToUpdate));
+
+        if (!$saved || !$db->transStatus() || !$db->transCommit()) {
+            $db->transRollback();
+
+            return $this->response->setJSON($failure);
+        }
+
+        return $this->response->setJSON(['success' => true, 'message' => lang('Items.successful_bulk_edit'), 'id' => $itemsToUpdate]);
     }
 
     /**
@@ -1119,6 +1192,30 @@ class Items extends Secure_Controller
     public function getCsvImport(): string
     {
         return view('items/form_csv_import');
+    }
+
+    public function postPreviewCsvFile(): ResponseInterface
+    {
+        helper('importfile');
+        $upload = $_FILES['file_path'] ?? [];
+        $fileName = $upload['tmp_name'] ?? null;
+        if (($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_string($fileName) || !is_file($fileName) || !is_readable($fileName)) {
+            return $this->response->setJSON(['success' => false, 'message' => lang('Items.csv_import_failed')]);
+        }
+
+        $csvRows = get_csv_file($fileName);
+        if (!csvImportHasRequiredItemHeaders($csvRows, $this->stock_location->get_allowed_locations(), $this->attribute->getDefinitionNames())) {
+            return $this->response->setJSON(['success' => false, 'message' => lang('Items.csv_import_nodata_wrongformat')]);
+        }
+
+        $previewRows = array_map('array_values', array_slice($csvRows, 0, 10));
+        return $this->response->setJSON([
+            'success' => true,
+            'message' => lang('Items.csv_preview_summary', [count($previewRows), count($csvRows)]),
+            'total_rows' => count($csvRows),
+            'headers' => array_keys($csvRows[0]),
+            'rows' => $previewRows,
+        ]);
     }
 
     /**

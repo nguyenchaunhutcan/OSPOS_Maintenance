@@ -2101,27 +2101,28 @@ class Reports extends Secure_Controller
 
         $inputs = [];
 
-        $inventory_low = model(Inventory_low::class);
+        $inventoryLow = model(Inventory_low::class);
 
-        $report_data = $inventory_low->getData($inputs);
+        $reportData = $inventoryLow->getData($inputs);
 
-        $tabular_data = [];
-        foreach ($report_data as $row) {
-            $tabular_data[] = [
-                'item_name'     => $row['name'],
-                'item_number'   => $row['item_number'],
-                'quantity'      => to_quantity_decimals($row['quantity']),
-                'reorder_level' => to_quantity_decimals($row['reorder_level']),
-                'location_name' => $row['location_name']
+        $tabularData = [];
+        foreach ($reportData as $row) {
+            $tabularData[] = [
+                'item_name'              => $row['name'],
+                'item_number'            => $row['item_number'],
+                'quantity'               => to_quantity_decimals($row['quantity']),
+                'reorder_level'          => to_quantity_decimals($row['reorder_level']),
+                'replenishment_quantity' => to_quantity_decimals($row['replenishment_quantity']),
+                'location_name'          => $row['location_name']
             ];
         }
 
         $data = [
             'title'        => lang('Reports.inventory_low_report'),
             'subtitle'     => '',
-            'headers'      => $inventory_low->getDataColumns(),
-            'data'         => $tabular_data,
-            'summary_data' => $inventory_low->getSummaryData($inputs)
+            'headers'      => $inventoryLow->getDataColumns(),
+            'data'         => $tabularData,
+            'summary_data' => $inventoryLow->getSummaryData($inputs)
         ];
 
         return view('reports/tabular', $data);

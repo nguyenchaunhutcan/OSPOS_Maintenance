@@ -247,7 +247,7 @@
                         'name'  => 'tax_names[]',
                         'id'    => 'tax_name_2',
                         'class' => 'form-control input-sm',
-                        'value' => $item_tax_info[1]['name'] ?? $config['default_tax_2_name']
+                        'value' => $item_tax_info[1]['name'] ?? ($item_info->item_id === NEW_ENTRY ? $config['default_tax_2_name'] : '')
                     ]) ?>
                 </div>
                 <div class="col-xs-4">

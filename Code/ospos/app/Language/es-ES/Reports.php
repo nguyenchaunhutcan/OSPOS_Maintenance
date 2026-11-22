@@ -88,6 +88,7 @@ return [
     'receiving_type'                          => 'Tipo de Recepción',
     'receivings'                              => 'Entradas',
     'reorder_level'                           => 'Cantidad Mínima',
+    'replenishment_quantity'                  => '',
     'report'                                  => 'Reporte',
     'report_input'                            => 'Entrada de Reporte',
     'reports'                                 => 'Reportes',

@@ -30,6 +30,8 @@ return [
     'csv_import_nodata_wrongformat'      => 'Die hochgeladene Datei enthält keine Daten oder ist falsch formatiert.',
     'csv_import_partially_failed'        => 'Bei {0} Artikelimporten sind in den Zeilen {1} Fehler aufgetreten. Es wurden keine Zeilen importiert.',
     'csv_import_success'                 => 'Artikelimport erfolgreich.',
+    'csv_preview'                        => '',
+    'csv_preview_summary'                => '',
     'current_quantity'                   => 'Aktuelle Menge',
     'default_pack_name'                  => '',
     'description'                        => 'Bezeichnung',

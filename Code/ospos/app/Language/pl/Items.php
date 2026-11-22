@@ -30,6 +30,8 @@ return [
     'csv_import_nodata_wrongformat'      => '',
     'csv_import_partially_failed'        => '',
     'csv_import_success'                 => '',
+    'csv_preview'                        => '',
+    'csv_preview_summary'                => '',
     'current_quantity'                   => 'Aktualna Ilość',
     'default_pack_name'                  => '',
     'description'                        => 'Opis',

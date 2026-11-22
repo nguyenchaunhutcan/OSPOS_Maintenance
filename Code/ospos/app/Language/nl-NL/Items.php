@@ -30,6 +30,8 @@ return [
     'csv_import_nodata_wrongformat'      => 'Het geüploade CSV-bestand bevat geen gegevens or heeft de verkeerde indeling.',
     'csv_import_partially_failed'        => 'Er zijn {0} artikel import fout(en) in lijn(en): {1}. Geen rijen geïmporteerd.',
     'csv_import_success'                 => 'Artikel CSV geïmporteerd.',
+    'csv_preview'                        => '',
+    'csv_preview_summary'                => '',
     'current_quantity'                   => 'Huidige hoeveelheid',
     'default_pack_name'                  => 'Per stuk',
     'description'                        => 'Beschrijving',

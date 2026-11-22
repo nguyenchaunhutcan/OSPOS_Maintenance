@@ -9,6 +9,7 @@
  * @var string|null $start_date
  * @var string|null $end_date
  * @var array $selected_filters
+ * @var array $categories
  */
 
 use App\Models\Employee;
@@ -27,6 +28,10 @@ use App\Models\Employee;
 
         $('#filters').on('hidden.bs.select', function(e) {
             table_support.refresh();
+        });
+
+        $('#category_filter').on('change', function() {
+            $('#table').bootstrapTable('refresh', {pageNumber: 1});
         });
 
         if ($('#stock_location').length) {
@@ -71,6 +76,7 @@ use App\Models\Employee;
                     "start_date": start_date,
                     "end_date": end_date,
                     "stock_location": $("#stock_location").val(),
+                    "category": $("#category_filter").val(),
                     "filters": $("#filters").val()
                 });
             },
@@ -136,6 +142,11 @@ use App\Models\Employee;
             );
         }
         ?>
+        <?= form_label(lang('Items.category'), 'category_filter') ?>
+        <?= form_dropdown('category', $categories, '', [
+            'id' => 'category_filter',
+            'class' => 'form-control input-sm'
+        ]) ?>
     </div>
 </div>
 

@@ -88,6 +88,7 @@ return [
     'receiving_type'                          => 'دریافت نوع',
     'receivings'                              => 'دریافت',
     'reorder_level'                           => 'سطح سفارش مجدد',
+    'replenishment_quantity'                  => '',
     'report'                                  => 'گزارش',
     'report_input'                            => 'گزارش ورودی',
     'reports'                                 => 'گزارش ها',

@@ -30,6 +30,8 @@ return [
     'csv_import_nodata_wrongformat'      => 'Le CSV envoyé ne contient aucune donnée, ou elles sont dans un format erroné.',
     'csv_import_partially_failed'        => 'Il y a eu {0} importation(s) d\'articles échoué(s) au(x) ligne(s) : {1}. Aucune ligne n\'a été importée.',
     'csv_import_success'                 => 'Importation des articles réussie.',
+    'csv_preview'                        => '',
+    'csv_preview_summary'                => '',
     'current_quantity'                   => 'Quantité actuelle',
     'default_pack_name'                  => 'Chacun',
     'description'                        => 'Description',

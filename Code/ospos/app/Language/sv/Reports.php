@@ -88,6 +88,7 @@ return [
     'receiving_type'                          => 'Typ av mottagning',
     'receivings'                              => 'Inkomster',
     'reorder_level'                           => 'Nivå för ombeställning',
+    'replenishment_quantity'                  => '',
     'report'                                  => 'Rapport',
     'report_input'                            => 'Rapportera inmatning',
     'reports'                                 => 'Rapporter',

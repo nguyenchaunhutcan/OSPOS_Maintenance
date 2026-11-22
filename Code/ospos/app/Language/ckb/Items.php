@@ -30,6 +30,8 @@ return [
     'csv_import_nodata_wrongformat'      => 'پەڕگەی CSV بارکراو هیچ داتایەکی نییە یان بە هەڵە فۆرمات کراوە.',
     'csv_import_partially_failed'        => '{0} شکستی هاوردەکردنی بابەتی لەسەر هێڵەکان هەبوو: {1}. هیچ ڕیزێک هاوردە نەکرا.',
     'csv_import_success'                 => 'بابەتی هاوردەکردنی CSV سەرکەوتوو بوو.',
+    'csv_preview'                        => '',
+    'csv_preview_summary'                => '',
     'current_quantity'                   => 'چەندێتی ئێستە',
     'default_pack_name'                  => 'هەریەک',
     'description'                        => 'دەربارە',

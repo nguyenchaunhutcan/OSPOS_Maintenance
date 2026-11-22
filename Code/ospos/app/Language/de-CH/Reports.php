@@ -88,6 +88,7 @@ return [
     'receiving_type'                          => 'Eingangstyp',
     'receivings'                              => 'Eingänge',
     'reorder_level'                           => 'Mindestbestand',
+    'replenishment_quantity'                  => '',
     'report'                                  => 'Bericht',
     'report_input'                            => 'Berichtsdefinition',
     'reports'                                 => 'Berichte',

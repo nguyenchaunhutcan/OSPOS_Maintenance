@@ -88,6 +88,7 @@ return [
     'receiving_type'                          => '接收類型',
     'receivings'                              => '應付款',
     'reorder_level'                           => '補貨點',
+    'replenishment_quantity'                  => '',
     'report'                                  => '報表',
     'report_input'                            => '輸入報表',
     'reports'                                 => '報表',

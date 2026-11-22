@@ -88,6 +88,7 @@ return [
     'receiving_type'                          => 'Qəbul Növü',
     'receivings'                              => 'Qəbul olunanlar',
     'reorder_level'                           => 'Səviyyəni Yenidən Düzəlt',
+    'replenishment_quantity'                  => '',
     'report'                                  => 'Hesabat',
     'report_input'                            => 'Hesabatı daxil edin',
     'reports'                                 => 'Hesabatlar',

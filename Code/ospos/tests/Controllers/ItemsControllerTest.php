@@ -13,6 +13,9 @@ use App\Models\Item_taxes;
 use App\Models\Attribute;
 use App\Models\Stock_location;
 use App\Models\Supplier;
+use App\Models\Appconfig;
+use PHPUnit\Framework\Attributes\DataProvider;
+use ReflectionProperty;
 use Tests\Support\EmployeeFixtureTrait;
 
 class ItemsControllerTest extends CIUnitTestCase
@@ -102,6 +105,67 @@ class ItemsControllerTest extends CIUnitTestCase
         ];
     }
 
+    public function testGetSearch_AppliesExactCategoryWithSearchPaginationAndStockFilters(): void
+    {
+        $this->loginAsItemsEmployee($this->createItemsEmployee());
+        $prefix = uniqid('CR007-');
+        $category = $prefix . " O'Brien & Văn phòng";
+        $itemIds = [];
+        foreach (['A1' => $category, 'A2' => $category, 'B' => $category . '-CaoCap'] as $suffix => $itemCategory) {
+            $postData = $this->baseItemPostData();
+            $postData['name'] = $prefix . '-' . $suffix;
+            $postData['category'] = $itemCategory;
+            $postData['quantity_1'] = $suffix === 'A2' ? '2' : '0';
+            $postData['reorder_level'] = '1';
+            $postData['tax_names'] = ['VAT'];
+            $postData['tax_percents'] = ['0'];
+            $created = $this->post('/items/save', $postData);
+            $created->assertOK();
+            $result = json_decode($created->getJSON(), true);
+            $this->assertTrue($result['success']);
+            $itemIds[$suffix] = (int) $result['id'];
+        }
+
+        $query = ['search' => $prefix, 'stock_location' => '1', 'sort' => 'items.item_id', 'order' => 'asc', 'limit' => 10, 'offset' => 0];
+        $cases = [
+            [[], 3, array_values($itemIds)],
+            [['category' => ''], 3, array_values($itemIds)],
+            [['category' => $category], 2, [$itemIds['A1'], $itemIds['A2']]],
+            [['category' => $category . '-CaoCap'], 1, [$itemIds['B']]],
+            [['category' => $category, 'search' => $prefix . '-A2'], 1, [$itemIds['A2']]],
+            [['category' => $category, 'search' => $prefix . '-B'], 0, []],
+            [['category' => $category, 'limit' => 1, 'offset' => 1], 2, [$itemIds['A2']]],
+            [['category' => $category, 'filters' => ['low_inventory']], 1, [$itemIds['A1']]],
+            [['category' => $category . '-missing'], 0, []],
+            [['category' => "' OR 1=1 --"], 0, []],
+        ];
+        foreach ($cases as [$parameters, $expectedTotal, $expectedIds]) {
+            $response = $this->get('/items/search?' . http_build_query(array_replace($query, $parameters)));
+            $response->assertOK();
+            $result = json_decode($response->getJSON(), true);
+            $this->assertSame($expectedTotal, $result['total']);
+            $this->assertSame($expectedIds, array_map('intval', array_column($result['rows'], 'items.item_id')));
+        }
+
+        $this->item->update($itemIds['B'], ['deleted' => 1]);
+        $deleted = $this->get('/items/search?' . http_build_query($query + ['category' => $category . '-CaoCap', 'filters' => ['is_deleted']]));
+        $deleted->assertOK();
+        $deletedResult = json_decode($deleted->getJSON(), true);
+        $this->assertSame(1, $deletedResult['total']);
+        $this->assertSame($itemIds['B'], (int) $deletedResult['rows'][0]['items.item_id']);
+
+        $page = $this->get('/items');
+        $page->assertOK();
+        $page->assertSeeElement('select#category_filter');
+        $this->assertStringContainsString(esc($category . '-CaoCap'), (string) $page->response()->getBody());
+    }
+
+    public function testGetSearch_RejectsCategoryArray(): void
+    {
+        $this->loginAsItemsEmployee($this->createItemsEmployee());
+        $this->get('/items/search?' . http_build_query(['category' => ['HT-VanPhong']]))->assertStatus(400);
+    }
+
     /**
      * Regression test: `tax_names[]` containing `<`/`>`
      * (the stored-XSS vector) must be rejected by postSave.
@@ -177,9 +241,10 @@ class ItemsControllerTest extends CIUnitTestCase
     {
         $employeeId = $this->createItemsEmployee();
         $this->loginAsItemsEmployee($employeeId);
+        $itemId = $this->createItemForBulkTaxTest();
 
         $response = $this->post('/items/bulkupdate', [
-            'item_ids'     => '1',
+            'item_ids'     => (string) $itemId,
             'tax_names'    => ["Impôt, incl."],
             'tax_percents' => ['5'],
         ]);
@@ -187,6 +252,222 @@ class ItemsControllerTest extends CIUnitTestCase
         $response->assertStatus(200);
         $result = json_decode($response->getJSON(), true);
         $this->assertTrue($result['success']);
+        $this->assertSame(['Impôt, incl.'], array_column($this->item_taxes->get_info($itemId), 'name'));
+    }
+
+    private function createItemForBulkTaxTest(string $quantity = '0'): int
+    {
+        $postData = $this->baseItemPostData();
+        $postData['tax_names'] = ['VAT'];
+        $postData['tax_percents'] = ['0'];
+        $postData['quantity_1'] = $quantity;
+        $response = $this->post('/items/save', $postData);
+        $result = json_decode($response->getJSON(), true);
+        $this->assertTrue($result['success']);
+
+        return $result['id'];
+    }
+
+    public static function inventoryFailureTargets(): array
+    {
+        return [
+            'history write failure' => ['inventory', 'INSERT'],
+            'quantity write failure' => ['item_quantities', 'UPDATE'],
+        ];
+    }
+
+    public static function inventoryAdjustmentAmounts(): array
+    {
+        return [
+            'add' => ['2', 7.0],
+            'subtract' => ['-2', 3.0],
+            'negative stock' => ['-8', -3.0],
+            'zero' => ['0', 5.0],
+            'fraction' => ['1.25', 6.25],
+        ];
+    }
+
+    #[DataProvider('inventoryAdjustmentAmounts')]
+    public function testPostSaveInventory_AppliesAdjustmentAndRecordsHistory(string $amount, float $expectedQuantity): void
+    {
+        $employeeId = $this->createItemsEmployee();
+        $this->loginAsItemsEmployee($employeeId);
+        $itemId = $this->createItemForBulkTaxTest('5');
+        $response = $this->post('/items/saveInventory/' . $itemId, [
+            'stock_location' => '1', 'newquantity' => $amount, 'trans_comment' => 'CR010 success',
+        ]);
+        $response->assertOK();
+        $this->assertTrue(json_decode($response->getJSON(), true)['success']);
+        $this->assertEqualsWithDelta($expectedQuantity, (float) $this->item_quantity->get_item_quantity($itemId, 1)->quantity, 0.0001);
+        $history = Config::connect($this->DBGroup)->table('inventory')
+            ->where('trans_items', $itemId)->where('trans_comment', 'CR010 success')->get()->getResultArray();
+        $this->assertCount(1, $history);
+        $this->assertEqualsWithDelta((float) $amount, (float) $history[0]['trans_inventory'], 0.0001);
+        $this->assertSame($employeeId, (int) $history[0]['trans_user']);
+        $this->assertSame(1, (int) $history[0]['trans_location']);
+    }
+
+    public static function invalidInventoryAdjustments(): array
+    {
+        return [
+            'blank' => [['newquantity' => '']],
+            'array' => [['newquantity' => ['2']]],
+            'non-number' => [['newquantity' => 'invalid']],
+            'unknown location' => [['stock_location' => '99999']],
+            'array comment' => [['trans_comment' => ['invalid']]],
+        ];
+    }
+
+    #[DataProvider('invalidInventoryAdjustments')]
+    public function testPostSaveInventory_RejectsInvalidInputWithoutWrites(array $changes): void
+    {
+        $this->loginAsItemsEmployee($this->createItemsEmployee());
+        $itemId = $this->createItemForBulkTaxTest('5');
+        $db = Config::connect($this->DBGroup);
+        $historyBefore = $db->table('inventory')->where('trans_items', $itemId)->countAllResults();
+        $response = $this->post('/items/saveInventory/' . $itemId, array_replace([
+            'stock_location' => '1', 'newquantity' => '2', 'trans_comment' => 'CR010 invalid',
+        ], $changes));
+        $response->assertOK();
+        $this->assertFalse(json_decode($response->getJSON(), true)['success']);
+        $this->assertSame(5.0, (float) $this->item_quantity->get_item_quantity($itemId, 1)->quantity);
+        $this->assertSame($historyBefore, $db->table('inventory')->where('trans_items', $itemId)->countAllResults());
+    }
+
+    #[DataProvider('inventoryFailureTargets')]
+    public function testPostSaveInventory_RollsBackBothWritesOnFailure(string $table, string $operation): void
+    {
+        $this->loginAsItemsEmployee($this->createItemsEmployee());
+        $itemId = $this->createItemForBulkTaxTest('5');
+        $db = Config::connect($this->DBGroup);
+        $historyBefore = $db->table('inventory')->where('trans_items', $itemId)->countAllResults();
+        $debugProperty = new ReflectionProperty($db, 'DBDebug');
+        $debugBefore = $debugProperty->getValue($db);
+        $trigger = 'cr010_fail_adjustment';
+        $db->query("CREATE TRIGGER $trigger BEFORE $operation ON " . $db->prefixTable($table)
+            . " FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'simulated inventory write failure'");
+        $debugProperty->setValue($db, false);
+        try {
+            $response = $this->post('/items/saveInventory/' . $itemId, [
+                'stock_location' => '1', 'newquantity' => '2', 'trans_comment' => 'CR010 injected failure',
+            ]);
+            $response->assertOK();
+            $result = json_decode($response->getJSON(), true);
+        } finally {
+            $db->query("DROP TRIGGER IF EXISTS $trigger");
+            $debugProperty->setValue($db, $debugBefore);
+            $db->resetTransStatus();
+        }
+        $this->assertSame([false, 5.0, $historyBefore], [
+            $result['success'],
+            (float) $this->item_quantity->get_item_quantity($itemId, 1)->quantity,
+            $db->table('inventory')->where('trans_items', $itemId)->countAllResults(),
+        ]);
+        $retry = $this->post('/items/saveInventory/' . $itemId, [
+            'stock_location' => '1', 'newquantity' => '2', 'trans_comment' => 'CR010 retry after rollback',
+        ]);
+        $this->assertTrue(json_decode($retry->getJSON(), true)['success']);
+        $this->assertSame(7.0, (float) $this->item_quantity->get_item_quantity($itemId, 1)->quantity);
+        $this->assertSame($historyBefore + 1, $db->table('inventory')->where('trans_items', $itemId)->countAllResults());
+    }
+
+    public function testPostBulkUpdate_UpdatesTaxesForSelectedItems(): void
+    {
+        $this->loginAsItemsEmployee($this->createItemsEmployee());
+        $firstItemId = $this->createItemForBulkTaxTest();
+        $secondItemId = $this->createItemForBulkTaxTest();
+        $unselectedItemId = $this->createItemForBulkTaxTest();
+
+        $response = $this->post('/items/bulkupdate', [
+            'item_ids'     => "$firstItemId:$secondItemId",
+            'tax_names'    => ['VAT', 'OTHER'],
+            'tax_percents' => ['5', '7'],
+        ]);
+
+        $this->assertTrue(json_decode($response->getJSON(), true)['success']);
+        foreach ([$firstItemId, $secondItemId] as $itemId) {
+            $taxes = $this->item_taxes->get_info($itemId, inFormOrder: true);
+            $this->assertSame(['VAT' => 5.0, 'OTHER' => 7.0], array_map('floatval', array_column($taxes, 'percent', 'name')));
+        }
+        $taxes = $this->item_taxes->get_info($unselectedItemId);
+        $this->assertSame(['VAT' => 0.0], array_map('floatval', array_column($taxes, 'percent', 'name')));
+    }
+
+    public function testPostBulkUpdate_AcceptsZeroPercentWithUnusedSecondTax(): void
+    {
+        $this->loginAsItemsEmployee($this->createItemsEmployee());
+        $itemId = $this->createItemForBulkTaxTest();
+        $response = $this->post('/items/bulkupdate', [
+            'item_ids'     => (string) $itemId,
+            'tax_names'    => ['ZERO', ' '],
+            'tax_percents' => ['0', ''],
+        ]);
+
+        $this->assertTrue(json_decode($response->getJSON(), true)['success']);
+        $taxes = $this->item_taxes->get_info($itemId);
+        $this->assertSame(['ZERO' => 0.0], array_map('floatval', array_column($taxes, 'percent', 'name')));
+    }
+
+    public function testPostBulkUpdate_PreservesTaxesWithoutATaxChange(): void
+    {
+        $this->loginAsItemsEmployee($this->createItemsEmployee());
+        $itemId = $this->createItemForBulkTaxTest();
+        $response = $this->post('/items/bulkupdate', [
+            'item_ids'     => (string) $itemId,
+            'category'     => 'Updated category',
+            'tax_names'    => [''],
+            'tax_percents' => [''],
+        ]);
+
+        $this->assertTrue(json_decode($response->getJSON(), true)['success']);
+        $this->assertSame('Updated category', $this->item->get_info($itemId)->category);
+        $taxes = $this->item_taxes->get_info($itemId);
+        $this->assertSame(['VAT' => 0.0], array_map('floatval', array_column($taxes, 'percent', 'name')));
+    }
+
+    public function testPostBulkUpdate_RejectsAnIncompleteTaxRow(): void
+    {
+        $this->loginAsItemsEmployee($this->createItemsEmployee());
+        $itemId = $this->createItemForBulkTaxTest();
+        $response = $this->post('/items/bulkupdate', [
+            'item_ids'     => (string) $itemId,
+            'tax_names'    => ['VAT', 'OTHER'],
+            'tax_percents' => ['5', ''],
+        ]);
+
+        $result = json_decode($response->getJSON(), true);
+        $this->assertFalse($result['success']);
+        $this->assertSame(lang('Items.tax_percent_required'), $result['message']);
+        $taxes = $this->item_taxes->get_info($itemId);
+        $this->assertSame(['VAT' => 0.0], array_map('floatval', array_column($taxes, 'percent', 'name')));
+    }
+
+    public function testPostBulkUpdate_RejectsFailedTaxWriteAndRollsBackItemChanges(): void
+    {
+        $this->loginAsItemsEmployee($this->createItemsEmployee());
+        $firstItemId = $this->createItemForBulkTaxTest();
+        $secondItemId = $this->createItemForBulkTaxTest();
+
+        try {
+            $response = $this->post('/items/bulkupdate', [
+                'item_ids'     => "$firstItemId:$secondItemId",
+                'category'     => 'Updated category',
+                'tax_names'    => ['VAT', 'VAT'],
+                'tax_percents' => ['5', '5'],
+            ]);
+        } finally {
+            // The test process reuses the connection across requests.
+            Config::connect($this->DBGroup)->resetTransStatus();
+        }
+
+        $result = json_decode($response->getJSON(), true);
+        $this->assertFalse($result['success']);
+        $this->assertSame(lang('Items.error_updating_multiple'), $result['message']);
+        foreach ([$firstItemId, $secondItemId] as $itemId) {
+            $this->assertSame('Test Category', $this->item->get_info($itemId)->category);
+            $taxes = $this->item_taxes->get_info($itemId);
+            $this->assertSame(['VAT' => 0.0], array_map('floatval', array_column($taxes, 'percent', 'name')));
+        }
     }
 
     /**
@@ -226,6 +507,114 @@ class ItemsControllerTest extends CIUnitTestCase
         $response->assertStatus(200);
         $result = json_decode($response->getJSON(), true);
         $this->assertTrue($result['success']);
+    }
+
+    public static function secondTaxToSave(): array
+    {
+        return [
+            'blank'      => ['', '', ['VAT' => 0.0]],
+            'whitespace' => ['  ', " \t", ['VAT' => 0.0]],
+            'zero rate'  => ['OTHER', '0', ['OTHER' => 0.0, 'VAT' => 0.0]],
+        ];
+    }
+
+    #[DataProvider('secondTaxToSave')]
+    public function testPostSave_AcceptsValidSecondTax(string $name, string $percent, array $expectedTaxes): void
+    {
+        $this->loginAsItemsEmployee($this->createItemsEmployee());
+        $postData = $this->baseItemPostData();
+        $postData['tax_names'] = ['VAT', $name];
+        $postData['tax_percents'] = ['0', $percent];
+
+        $response = $this->post('/items/save', $postData);
+        $response->assertStatus(200);
+        $result = json_decode($response->getJSON(), true);
+        $this->assertTrue($result['success']);
+
+        $taxes = $this->item_taxes->get_info($result['id']);
+        $actualTaxes = array_map('floatval', array_column($taxes, 'percent', 'name'));
+        $this->assertEquals($expectedTaxes, $actualTaxes);
+    }
+
+    public static function invalidSecondTax(): array
+    {
+        return [
+            'missing name' => ['', '0', 'Tax 2 (Tax Name)'],
+            'missing rate' => ['OTHER', '', 'Tax 2 (Tax Percent)'],
+            'negative'     => ['OTHER', '-1', 'Tax Percent must be a non-negative value.'],
+        ];
+    }
+
+    #[DataProvider('invalidSecondTax')]
+    public function testPostSave_RejectsInvalidSecondTax(string $name, string $percent, string $expectedMessage): void
+    {
+        $this->loginAsItemsEmployee($this->createItemsEmployee());
+        $postData = $this->baseItemPostData();
+        $postData['tax_names'] = ['VAT', $name];
+        $postData['tax_percents'] = ['0', $percent];
+
+        $response = $this->post('/items/save', $postData);
+        $response->assertStatus(200);
+        $result = json_decode($response->getJSON(), true);
+        $this->assertFalse($result['success']);
+        $this->assertStringContainsString($expectedMessage, $result['message']);
+        $this->dontSeeInDatabase('items', ['name' => $postData['name']]);
+    }
+
+    public function testPostSave_AcceptsClearingAndResavingSecondTax(): void
+    {
+        $this->loginAsItemsEmployee($this->createItemsEmployee());
+        $postData = $this->baseItemPostData();
+        $postData['tax_names'] = ['VAT', 'OTHER'];
+        $postData['tax_percents'] = ['0', '0'];
+
+        $created = json_decode($this->post('/items/save', $postData)->getJSON(), true);
+        $this->assertTrue($created['success']);
+        $itemId = $created['id'];
+        $editForm = $this->get('/items/view/' . $itemId);
+        $editForm->assertStatus(200);
+        $this->assertMatchesRegularExpression('/<input\b(?=[^>]*\bid="tax_name_1")(?=[^>]*\bvalue="VAT")/', $editForm->getBody());
+        $this->assertMatchesRegularExpression('/<input\b(?=[^>]*\bid="tax_name_2")(?=[^>]*\bvalue="OTHER")/', $editForm->getBody());
+
+        $postData['tax_names'][1] = '';
+        $postData['tax_percents'][1] = '';
+        for ($attempt = 0; $attempt < 2; $attempt++) {
+            $updated = json_decode($this->post('/items/save/' . $itemId, $postData)->getJSON(), true);
+            $this->assertTrue($updated['success']);
+            $this->assertSame(['VAT'], array_column($this->item_taxes->get_info($itemId), 'name'));
+        }
+
+        $updatedForm = $this->get('/items/view/' . $itemId);
+        $updatedForm->assertStatus(200);
+        $this->assertMatchesRegularExpression('/<input\b(?=[^>]*\bid="tax_name_1")(?=[^>]*\bvalue="VAT")/', $updatedForm->getBody());
+        $this->assertMatchesRegularExpression('/<input\b(?=[^>]*\bid="tax_name_2")(?=[^>]*\bvalue="")/', $updatedForm->getBody());
+    }
+
+    public function testGetView_LeavesAbsentSecondTaxBlankOnEdit(): void
+    {
+        $this->loginAsItemsEmployee($this->createItemsEmployee());
+        $appConfig = model(Appconfig::class);
+        $originalName = $appConfig->get_value('default_tax_2_name');
+        $defaultName = 'Default second tax';
+        $this->assertTrue($appConfig->save(['default_tax_2_name' => $defaultName]));
+
+        try {
+            $postData = $this->baseItemPostData();
+            $postData['tax_names'] = ['VAT'];
+            $created = json_decode($this->post('/items/save', $postData)->getJSON(), true);
+            $this->assertTrue($created['success']);
+
+            $newForm = $this->get('/items/view');
+            $newForm->assertStatus(200);
+            $this->assertStringContainsString($defaultName, $newForm->getBody());
+
+            $editForm = $this->get('/items/view/' . $created['id']);
+            $editForm->assertStatus(200);
+            $this->assertStringContainsString('id="tax_name_2"', $editForm->getBody());
+            $this->assertStringNotContainsString($defaultName, $editForm->getBody());
+        } finally {
+            $appConfig->save(['default_tax_2_name' => $originalName]);
+        }
     }
 
     /**
@@ -426,6 +815,172 @@ class ItemsControllerTest extends CIUnitTestCase
         $this->assertEquals('Item Three', $rows[2]['Item Name']);
 
         unlink($tempFile);
+    }
+
+    #[DataProvider('itemImportCsvDelimiters')]
+    public function testPostImportCsvFile_AcceptsSupportedDelimiter(string $delimiter): void
+    {
+        $this->loginAsItemsEmployee($this->createItemsEmployee());
+        $name = 'CSV ' . uniqid();
+        $description = "Cà phê, sữa; đá\nGói thử";
+
+        $result = $this->submitItemImportCsv($delimiter, $name, $description);
+
+        $this->assertTrue($result['success'], $result['message']);
+        $item = $this->item->where('name', $name)->first();
+        $this->assertNotNull($item);
+        $this->assertSame($description, html_entity_decode($item['description'], ENT_QUOTES, 'UTF-8'));
+        $this->assertSame(15.0, (float) $item['unit_price']);
+        $quantity = $this->item_quantity->get_item_quantity((int) $item['item_id'], 1);
+        $this->assertSame(3.0, (float) $quantity->quantity);
+    }
+
+    public static function itemImportCsvDelimiters(): array
+    {
+        return [
+            'comma'     => [','],
+            'semicolon' => [';'],
+        ];
+    }
+
+    public function testPostImportCsvFile_RejectsInconsistentRowWidth(): void
+    {
+        $this->loginAsItemsEmployee($this->createItemsEmployee());
+        $name = 'Invalid CSV ' . uniqid();
+
+        $result = $this->submitItemImportCsv(';', $name, 'Valid first row', appendShortRow: true);
+
+        $this->assertFalse($result['success']);
+        $this->assertSame(lang('Items.csv_import_nodata_wrongformat'), $result['message']);
+        $this->assertNull($this->item->where('name', $name)->first());
+    }
+
+    #[DataProvider('itemImportCsvDelimiters')]
+    public function testPostPreviewCsvFile_ShowsFirstTenRowsWithoutDatabaseChanges(string $delimiter): void
+    {
+        $this->loginAsItemsEmployee($this->createItemsEmployee());
+        $this->createItemForBulkTaxTest();
+        $db = Config::connect($this->DBGroup);
+        $tables = ['items', 'item_quantities', 'inventory', 'items_taxes', 'attribute_links', 'attribute_values'];
+        $before = [];
+        foreach ($tables as $table) {
+            $before[$table] = $db->table($table)->get()->getResultArray();
+        }
+        $name = '<img src=x onerror=alert(1)> Preview ' . uniqid();
+        $description = "Cà phê, sữa; đá\nGói thử";
+        $result = $this->submitItemImportCsv($delimiter, $name, $description,
+            endpoint: '/items/previewCsvFile', rowCount: 13);
+
+        $this->assertTrue($result['success']);
+        $this->assertSame(13, $result['total_rows']);
+        $this->assertCount(10, $result['rows']);
+        $this->assertContains('Item Name', $result['headers']);
+        $nameIndex = array_search('Item Name', $result['headers'], true);
+        $descriptionIndex = array_search('Description', $result['headers'], true);
+        $this->assertSame($name, $result['rows'][0][$nameIndex]);
+        $this->assertSame($description, $result['rows'][0][$descriptionIndex]);
+        $this->assertSame(lang('Items.csv_preview_summary', [10, 13]), $result['message']);
+        foreach ($tables as $table) {
+            $this->assertSame($before[$table], $db->table($table)->get()->getResultArray(), $table);
+        }
+    }
+
+    public static function invalidPreviewCsv(): array
+    {
+        return [
+            'header only' => [0, false],
+            'unequal columns' => [1, true],
+        ];
+    }
+
+    #[DataProvider('invalidPreviewCsv')]
+    public function testPostPreviewCsvFile_RejectsInvalidStructure(int $rowCount, bool $shortRow): void
+    {
+        $this->loginAsItemsEmployee($this->createItemsEmployee());
+        $name = uniqid('Invalid preview ');
+        $result = $this->submitItemImportCsv(',', $name, '', appendShortRow: $shortRow,
+            endpoint: '/items/previewCsvFile', rowCount: $rowCount);
+        $this->assertFalse($result['success']);
+        $this->assertSame(lang('Items.csv_import_nodata_wrongformat'), $result['message']);
+        $this->assertNull($this->item->where('name', $name)->first());
+    }
+
+    public function testPostPreviewCsvFile_RequiresUploadedFile(): void
+    {
+        $this->loginAsItemsEmployee($this->createItemsEmployee());
+        unset($_FILES['file_path']);
+        $response = $this->post('/items/previewCsvFile');
+        $response->assertOK();
+        $this->assertFalse(json_decode($response->getJSON(), true)['success']);
+    }
+
+    public function testPostPreviewCsvFile_AllowsImportAfterPreview(): void
+    {
+        $this->loginAsItemsEmployee($this->createItemsEmployee());
+        $name = uniqid('Preview then import ');
+        $preview = $this->submitItemImportCsv(',', $name, 'Preview first', endpoint: '/items/previewCsvFile');
+        $this->assertTrue($preview['success']);
+        $this->assertSame(1, $preview['total_rows']);
+        $this->assertNull($this->item->where('name', $name)->first());
+        $import = $this->submitItemImportCsv(',', $name, 'Preview first');
+        $this->assertTrue($import['success'], $import['message']);
+        $this->assertNotNull($this->item->where('name', $name)->first());
+
+        $form = $this->get('/items/csvImport');
+        $form->assertOK();
+        $form->assertSeeElement('button#csv_preview_button');
+        $form->assertSeeElement('div#csv_preview_table');
+    }
+
+    private function submitItemImportCsv(string $delimiter, string $name, string $description, bool $appendShortRow = false, string $endpoint = '/items/importCsvFile', int $rowCount = 1): array
+    {
+        $stockLocation = $this->stock_location->get_location_name(1);
+        $template = generate_import_items_csv(
+            [1 => $stockLocation],
+            $this->attribute->getDefinitionNames()
+        );
+        $headers = str_getcsv(substr($template, 3), escape: '\\');
+        $values = [
+            'Id'                       => '0',
+            'Item Name'                => $name,
+            'Category'                 => 'Test Category',
+            'Cost Price'               => '10.00',
+            'Unit Price'               => '15.00',
+            'Reorder Level'            => '1',
+            'Description'              => $description,
+            "location_$stockLocation" => '3',
+        ];
+        $row = array_map(static fn ($header) => $values[$header] ?? '', $headers);
+
+        $tempFile = tempnam(sys_get_temp_dir(), 'item_import_');
+        $file = fopen($tempFile, 'wb');
+        fwrite($file, "\xEF\xBB\xBF");
+        fputcsv($file, $headers, $delimiter, escape: '\\');
+        for ($rowIndex = 0; $rowIndex < $rowCount; $rowIndex++) {
+            fputcsv($file, $row, $delimiter, escape: '\\');
+        }
+        if ($appendShortRow) {
+            fputcsv($file, ['0', 'incomplete'], $delimiter, escape: '\\');
+        }
+        fclose($file);
+
+        $_FILES['file_path'] = [
+            'name'     => 'items.csv',
+            'type'     => 'text/csv',
+            'tmp_name' => $tempFile,
+            'error'    => UPLOAD_ERR_OK,
+            'size'     => filesize($tempFile),
+        ];
+
+        try {
+            $response = $this->post($endpoint);
+            $response->assertOK();
+
+            return json_decode($response->getJSON(), true);
+        } finally {
+            unset($_FILES['file_path']);
+            unlink($tempFile);
+        }
     }
 
     public function testRequiredHeadersDetectedForTemplate(): void

@@ -30,6 +30,8 @@ return [
     'csv_import_nodata_wrongformat'      => 'The uploaded file has no data or is formatted incorrectly.',
     'csv_import_partially_failed'        => 'There were {0} item import failure(s) on line(s): {1}. No rows were imported.',
     'csv_import_success'                 => 'Item import successful.',
+    'csv_preview'                        => 'Preview',
+    'csv_preview_summary'                => 'Showing {0} of {1} data rows. Select Submit to import this file.',
     'current_quantity'                   => 'Current Quantity',
     'default_pack_name'                  => 'Each',
     'description'                        => 'Description',

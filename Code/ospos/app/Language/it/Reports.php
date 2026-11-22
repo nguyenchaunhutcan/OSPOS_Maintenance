@@ -88,6 +88,7 @@ return [
     'receiving_type'                          => 'Tipo Ricezione',
     'receivings'                              => 'Ricezioni',
     'reorder_level'                           => 'Livello Riordino',
+    'replenishment_quantity'                  => '',
     'report'                                  => 'Resoconto',
     'report_input'                            => 'Input Resoconto',
     'reports'                                 => 'Resoconto',

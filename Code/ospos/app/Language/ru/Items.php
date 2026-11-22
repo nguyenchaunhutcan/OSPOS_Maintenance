@@ -30,6 +30,8 @@ return [
     'csv_import_nodata_wrongformat'      => 'Загруженный файл CSV не содержит данных или имеет неправильный формат.',
     'csv_import_partially_failed'        => 'В строке (строках) произошло {0} ошибок импорта: {1}. Ничего не было импортировано.',
     'csv_import_success'                 => 'Товар успешно импортирован из CSV.',
+    'csv_preview'                        => '',
+    'csv_preview_summary'                => '',
     'current_quantity'                   => 'Текущее количество',
     'default_pack_name'                  => 'Каждый',
     'description'                        => 'Описание',

@@ -30,6 +30,8 @@ return [
     'csv_import_nodata_wrongformat'      => 'Your uploaded file has no data or wrong format',
     'csv_import_partially_failed'        => 'มีรายการ {0} รายการที่นำเข้าล้มเหลว : {1} รายการที่ยังไม่ได้นำเข้า',
     'csv_import_success'                 => 'Import of Items successful',
+    'csv_preview'                        => '',
+    'csv_preview_summary'                => '',
     'current_quantity'                   => 'ปริมาณสินค้าคงคลัง',
     'default_pack_name'                  => 'ชิ้นละ',
     'description'                        => 'รายละเอียด',

@@ -30,6 +30,8 @@ return [
     'csv_import_nodata_wrongformat'      => 'A feltöltött fájlban nincs adat, vagy rossz formátum.',
     'csv_import_partially_failed'        => 'Most Items imported. But some were not, here is the list',
     'csv_import_success'                 => 'Import of Items successful',
+    'csv_preview'                        => '',
+    'csv_preview_summary'                => '',
     'current_quantity'                   => 'Jelenlegi mennyiség',
     'default_pack_name'                  => '',
     'description'                        => 'Leírás',

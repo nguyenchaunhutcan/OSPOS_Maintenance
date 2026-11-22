@@ -2,6 +2,8 @@
 
 namespace Tests\Controllers;
 
+use App\Libraries\Sale_lib;
+use App\Models\Appconfig;
 use CodeIgniter\Database\Config;
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\DatabaseTestTrait;
@@ -132,6 +134,52 @@ class SalesControllerTest extends CIUnitTestCase
         ]);
     }
 
+    public function testPostAdd_AcceptsCode128AimPrefixAndPreservesLeadingZeroes(): void
+    {
+        $this->loginAs($this->createCashierEmployee());
+        $itemId = $this->createTestItem(HAS_NO_STOCK);
+        $barcode = '000' . $itemId;
+        $this->db->table('items')->where('item_id', $itemId)->update(['item_number' => $barcode]);
+
+        $response = $this->post('/sales/add', ['item' => ']C0' . $barcode]);
+
+        $response->assertOK();
+        $cart = array_values(Services::session()->get('sales_cart'));
+        $this->assertCount(1, $cart);
+        $this->assertSame($itemId, (int) $cart[0]['item_id']);
+        $this->assertSame($barcode, $cart[0]['item_number']);
+        $this->assertSame(1.0, (float) $cart[0]['quantity']);
+    }
+
+    public function testPostAdd_PrefersExactStoredBarcodeWithCode128Prefix(): void
+    {
+        $this->loginAs($this->createCashierEmployee());
+        $plainItemId = $this->createTestItem(HAS_NO_STOCK);
+        $exactItemId = $this->createTestItem(HAS_NO_STOCK);
+        $barcode = '000' . $plainItemId;
+        $this->db->table('items')->where('item_id', $plainItemId)->update(['item_number' => $barcode]);
+        $this->db->table('items')->where('item_id', $exactItemId)->update(['item_number' => ']C0' . $barcode]);
+
+        $response = $this->post('/sales/add', ['item' => ']C0' . $barcode]);
+
+        $response->assertOK();
+        $cart = array_values(Services::session()->get('sales_cart'));
+        $this->assertCount(1, $cart);
+        $this->assertSame($exactItemId, (int) $cart[0]['item_id']);
+    }
+
+    public function testPostAdd_RejectsCode128PayloadThatOnlyMatchesInternalId(): void
+    {
+        $this->loginAs($this->createCashierEmployee());
+        $itemId = $this->createTestItem(HAS_NO_STOCK);
+
+        $response = $this->post('/sales/add', ['item' => ']C0' . $itemId]);
+
+        $response->assertOK();
+        $response->assertSee(lang('Sales.unable_to_add_item'));
+        $this->assertSame([], Services::session()->get('sales_cart'));
+    }
+
     /**
      * Seeds a single cart line directly in the session, mirroring the shape
      * Sale_lib::add_item() produces, so tests can target postEditItem's
@@ -221,6 +269,43 @@ class SalesControllerTest extends CIUnitTestCase
 
         $response->assertRedirect();
         $this->assertStringContainsString('no_access', $response->getRedirectUrl());
+    }
+
+    public function testGetReceipt_RendersThermal58WithoutChangingReceiptData(): void
+    {
+        $employeeId = $this->createReportsSalesEmployee();
+        $saleId = $this->createSale($employeeId);
+        $this->loginAs($employeeId);
+
+        $item = $this->db->table('sales_items')->where('sale_id', $saleId)->get()->getRow();
+        $itemName = 'Vở kiểm thử khổ hẹp';
+        $this->db->table('items')->where('item_id', $item->item_id)->update(['name' => $itemName]);
+        $this->db->table('sales_items')->where('sale_id', $saleId)->update([
+            'quantity_purchased' => 2,
+            'item_unit_price'    => 15000,
+        ]);
+        $appConfig = model(Appconfig::class);
+        $originalTemplate = $appConfig->get_value('receipt_template', 'receipt_default');
+
+        try {
+            $this->assertTrue($appConfig->save(['receipt_template' => Sale_lib::RECEIPT_TEMPLATE_58_MM]));
+            $thermal = $this->get("/sales/receipt/$saleId");
+            $thermal->assertOK();
+            $thermal->assertSeeElement('div.receipt-thermal-58');
+            $this->assertStringContainsString($itemName, (string) $thermal->response()->getBody());
+            $thermal->assertSee('30,000.00');
+            $thermal->assertSee("POS $saleId");
+
+            $this->assertTrue($appConfig->save(['receipt_template' => 'receipt_default']));
+            $default = $this->get("/sales/receipt/$saleId");
+            $default->assertOK();
+            $default->assertDontSeeElement('div.receipt-thermal-58');
+            $this->assertStringContainsString($itemName, (string) $default->response()->getBody());
+            $default->assertSee('30,000.00');
+            $default->assertSee("POS $saleId");
+        } finally {
+            $appConfig->save(['receipt_template' => $originalTemplate]);
+        }
     }
 
     public function testCashierWithoutReportsSalesCannotGetInvoice(): void

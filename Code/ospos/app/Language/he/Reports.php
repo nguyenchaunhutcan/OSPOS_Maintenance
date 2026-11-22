@@ -88,6 +88,7 @@ return [
     'receiving_type'                          => 'סוג תקבול',
     'receivings'                              => 'תקבולים  החזרות',
     'reorder_level'                           => 'כמות מינימום להזמנה',
+    'replenishment_quantity'                  => '',
     'report'                                  => 'דוח',
     'report_input'                            => 'קלט דווח',
     'reports'                                 => 'דוחות',

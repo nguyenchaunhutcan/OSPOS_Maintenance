@@ -88,6 +88,7 @@ return [
     'receiving_type'                          => 'Тип надходження',
     'receivings'                              => 'Надходження',
     'reorder_level'                           => 'Рівень перезамовлення',
+    'replenishment_quantity'                  => '',
     'report'                                  => 'Звіт',
     'report_input'                            => 'Вхідний звіт',
     'reports'                                 => 'Звіти',

@@ -88,6 +88,7 @@ return [
     'receiving_type'                          => 'Átvételi típus',
     'receivings'                              => 'Áruátvétel',
     'reorder_level'                           => 'Újrarend. szint',
+    'replenishment_quantity'                  => '',
     'report'                                  => 'Riport',
     'report_input'                            => 'Report Input',
     'reports'                                 => 'Riportok',

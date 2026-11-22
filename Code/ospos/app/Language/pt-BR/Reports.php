@@ -88,6 +88,7 @@ return [
     'receiving_type'                          => 'Tipo Recebimento',
     'receivings'                              => 'Recebimentos',
     'reorder_level'                           => 'Nível de reabastecimento',
+    'replenishment_quantity'                  => '',
     'report'                                  => 'Relatório',
     'report_input'                            => 'Relatório Entrada',
     'reports'                                 => 'Relatórios',
