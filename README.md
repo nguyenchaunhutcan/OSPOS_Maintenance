@@ -7,6 +7,7 @@ Project 2 của học phần CT244H Bảo trì phần mềm, Đại học Cần 
 **Trạng thái:** đã triển khai và kiểm chứng cục bộ 11 yêu cầu: 3 hiệu chỉnh lỗi, 3 thích ứng, 3 hoàn thiện và 2 dự phòng. Hồ sơ, mã nguồn, kiểm thử, minh chứng và slide đã được bổ sung. Thông tin thành viên, giảng viên và phê duyệt chính thức do nhóm hoàn thiện.
 
 - [Giải thích ngắn 11 yêu cầu: đã làm gì, sửa gì, ở đâu](Giai_thich_11_yeu_cau_bao_tri.md)
+- [Hướng dẫn thao tác và kịch bản demo 11 yêu cầu](Huong_dan_demo_11_yeu_cau_bao_tri.md)
 - [PowerPoint báo cáo CT244H, 36 slide](CT244H%20%E2%80%93%20B%C3%A1o%20c%C3%A1o%20b%E1%BA%A3o%20tr%C3%AC%20OSPOS.pptx)
 - [Bảng truy vết và kết quả từng CR](docs/maintenance/README.md)
 - [Kiểm tra tích hợp trước khi push ngày 22/11/2026](evidence/integration/2026-11-22/verification.md): build đạt, PHPUnit 1.608 ca/2.963 assertions, không lỗi; 4 ca bỏ qua và 1 cảnh báo deprecation.
