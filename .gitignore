@@ -33,3 +33,15 @@ Desktop.ini
 ~$*
 *.tmp
 *.bak
+
+# Local coursework, reports and verification evidence
+/Báo cáo/
+/Yêu cầu/
+/docs/maintenance/
+/evidence/
+/*.docx
+/*.pptx
+/*.pdf
+/Giai_thich_11_yeu_cau_bao_tri.md
+/Huong_dan_demo_11_yeu_cau_bao_tri.md
+/Tom_tat_demo_CR*.md

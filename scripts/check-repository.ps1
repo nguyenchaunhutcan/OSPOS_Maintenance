@@ -11,13 +11,11 @@ $requiredPaths = @(
     'Code/ospos/composer.json',
     'Code/ospos/package.json',
     'Code/ospos/tests',
-    'Yêu cầu/Yeucau_Project2.pdf',
-    'Báo cáo/README.md',
+    'Dockerfile.dev',
+    'compose.dev.yml',
     'docs/baseline.json',
     'docs/setup.md',
-    'docs/workflow.md',
-    'docs/maintenance/README.md',
-    'evidence/README.md'
+    'docs/workflow.md'
 )
 
 foreach ($relativePath in $requiredPaths) {
@@ -49,6 +47,14 @@ if ($LASTEXITCODE -ne 0) {
 }
 if ($gitlinks.Count -gt 0) {
     throw 'Unexpected Git submodule found; this repository should be self-contained.'
+}
+
+$ignoredTrackedPaths = @(& git -C $projectRoot ls-files --cached --ignored --exclude-standard -- . ':!Code/ospos')
+if ($LASTEXITCODE -ne 0) {
+    throw 'Cannot check for ignored files in the repository index.'
+}
+if ($ignoredTrackedPaths.Count -gt 0) {
+    throw "Ignored files are tracked outside Code/ospos: $($ignoredTrackedPaths -join ', ')"
 }
 
 Write-Output "Repository structure and OSPOS $($baseline.version) baseline: PASS"

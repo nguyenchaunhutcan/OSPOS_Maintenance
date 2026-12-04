@@ -1,42 +1,41 @@
-# Chuẩn bị môi trường OSPOS
+# Chạy OSPOS cục bộ bằng Docker
 
-## Trạng thái
+Cần Docker Engine và Docker Compose v2. Các lệnh dưới đây dùng PowerShell 7 và chạy từ gốc repository.
 
-Đã xác nhận nguồn OSPOS 3.4.3 và tạo mốc Git bản gốc. Đã build thành công image ospos-project2:3.4.3 và chạy ứng dụng
-bằng Docker Compose với MariaDB 10.11.
+## 1. Tạo cấu hình cục bộ
 
-Đã khởi tạo cơ sở dữ liệu và đăng nhập thành công tại
-http://localhost:8080.
-
-Kiểm tra ban đầu: tạo mặt hàng “Vở kiểm thử” với tồn kho 10,
-giá bán 15000; bán 2 sản phẩm, tổng tiền trên màn hình thanh toán
-là 30000. Sau khi hoàn tất giao dịch, tồn kho còn 8.
-
-Ảnh minh chứng được lưu trong evidence/setup/.
-
-## Bước tiếp theo do người học thực hiện
-
-Mở Docker Desktop và đợi engine hoạt động. Tại terminal, chạy từng lệnh:
+Tạo `Code/ospos/.env` từ cấu hình mẫu nếu tệp chưa tồn tại.
 
 ```powershell
-docker version
-docker compose version
+if (-not (Test-Path -LiteralPath './Code/ospos/.env')) {
+    Copy-Item './Code/ospos/.env.example' './Code/ospos/.env'
+}
 ```
 
-`docker version` cần có cả Client và Server. Ghi nhận phiên bản Docker Compose và lỗi nếu xuất hiện.
+Để dùng MariaDB đi kèm Compose, đặt `database.default.hostname` thành `mysql`, đặt `app.allowedHostnames` thành `localhost` và giữ `CI_ENVIRONMENT=production`. Các giá trị `database.default.database`, `database.default.username` và `database.default.password` cần khớp với cấu hình dịch vụ `mysql` trong [compose.dev.yml](../compose.dev.yml).
 
-## Trước khi dựng ứng dụng
+Trên môi trường mới, chạy lệnh sau hai lần để tạo hai khóa riêng. Lưu chúng vào `encryption.key` và `throttle.key` trong `.env`. Giữ các khóa hiện có khi sử dụng lại cơ sở dữ liệu.
 
-1. Đọc `Code/ospos/docs/INSTALL.md`, `Code/ospos/docs/BUILD.md` và `Code/ospos/composer.json` tại phiên bản đã chọn.
-2. Chọn cấu hình PHP và MariaDB/MySQL phù hợp; cố định phiên bản để các thành viên tái lập được.
-3. Chuẩn bị `.env` cục bộ dựa trên `.env.example`. Không đưa cấu hình thật vào Git.
-4. Chuẩn bị dependencies và build assets theo hướng dẫn upstream.
-5. Khởi tạo cơ sở dữ liệu, chạy ứng dụng và ghi lại kết quả thực tế.
+```powershell
+[Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLowerInvariant()
+```
 
-File Compose upstream tham chiếu image `jekkos/opensourcepos:master`. Cần đối chiếu hoặc cấu hình build từ mã nguồn 3.4.3 trước khi sử dụng, để ứng dụng chạy đúng bản đã chọn. Chưa coi việc có file Compose là đã dựng xong môi trường.
+## 2. Build và khởi động
 
-## Nhật ký cài đặt
+Lệnh đầu tạo image từ mã nguồn trong checkout hiện tại với tên mà Compose sử dụng. Lệnh sau khởi động ứng dụng và MariaDB.
 
-Khi thực hiện, ghi lại ngày, người thực hiện, hệ điều hành, phiên bản công cụ, lệnh, kết quả và cách xử lý lỗi. Lưu ảnh hoặc log đã loại bỏ thông tin riêng tư dưới `evidence/setup/`.
+```powershell
+docker build -f Dockerfile.dev -t ospos-project2:3.4.3 .
+docker compose -f compose.dev.yml up -d
+```
 
-Sau khi đăng nhập và chạy được các luồng nghiệp vụ cơ bản, cập nhật tài liệu này bằng các bước đã kiểm chứng và bắt đầu khảo sát hiện trạng.
+Mở `http://localhost:8080`. Nếu MariaDB dùng volume mới, chọn nút khởi tạo cơ sở dữ liệu trên màn hình đăng nhập. Tài khoản mặc định được ghi trong [hướng dẫn cài đặt OSPOS](../Code/ospos/docs/INSTALL.md#local-install).
+
+## 3. Xem trạng thái và dừng
+
+```powershell
+docker compose -f compose.dev.yml ps
+docker compose -f compose.dev.yml down
+```
+
+`ps` hiển thị trạng thái dịch vụ. `down` dừng môi trường và giữ các volume dữ liệu.
